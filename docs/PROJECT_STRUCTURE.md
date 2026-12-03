@@ -31,17 +31,23 @@ project_cuoi_ky/
 ├── src/                           # Mã nguồn lõi
 │   ├── download_data.py           # [Mục 2.1 - Trường] Tải & liên kết bộ dữ liệu Kaggle + BCCD GitHub
 │   ├── eda.py                     # [Mục 2.1 - Trường] Thống kê EDA, chia tập & xuất dữ liệu chuẩn YOLO
-│   └── preprocessing.py           # [Mục 1.2 - Trường] Khử nhiễu, CLAHE (LAB), Normalize & Augmentation
-│   # --> Các thành viên khác bổ sung module Phân đoạn, Baseline, Deep Learning, Evaluation vào đây!
+│   ├── preprocessing.py           # [Mục 1.2 - Trường] Khử nhiễu, CLAHE (LAB), Normalize & Augmentation
+│   └── image_pipeline.py          # [Mục 1.3 - Trường] Phân đoạn Otsu/Morphology/Watershed & trích đặc trưng
+│   # --> 2 thành viên còn lại bổ sung module Cải tiến (1.4), Baseline (2.4), Evaluation/Ablation (2.2-2.5) vào đây!
 │
-├── notebooks/                     # Dành cho các thành viên đặt Jupyter Notebook huấn luyện trên Colab
+├── notebooks/                     # Jupyter Notebooks huấn luyện GPU trên Google Colab
+│   ├── train_wbc_classifier_colab.ipynb  # [Mục 1.3 - Trường] Train MobileNetV2 & ResNet50 (4 dòng Bạch cầu)
+│   └── train_bccd_yolov8_colab.ipynb     # [Mục 1.3 - Trường] Train YOLOv8s (RBC / WBC / Platelets)
 ├── models/                        # [Git ignored weights] Lưu file trọng số (.pkl, .pth, .pt) sau khi train
 ├── app/                           # Dành cho thành viên phụ trách Mục 1.5 xây dựng Web/Desktop Demo
 │
 └── outputs/                       # Hình ảnh & biểu đồ 300 DPI phục vụ Báo cáo (chia theo từng Chương)
+    ├── colab_wbc_metrics.json     # [Mục 1.3 - Trường] Kết quả đánh giá MobileNetV2 & ResNet50
     └── figures/
         ├── 01_eda/                # [Mục 2.1 - Trường] 4 biểu đồ & ảnh mẫu Dataset (Chương 3)
-        └── 02_preprocessing/      # [Mục 1.2 - Trường] 3 bộ hình minh họa Tiền xử lý & Augmentation
+        ├── 02_preprocessing/      # [Mục 1.2 & 1.3 - Trường] Minh họa Tiền xử lý, Augmentation & 6 bước Pipeline
+        ├── 03_classification/     # [Mục 1.3 - Trường] Biểu đồ hội tụ & Ma trận nhầm lẫn ResNet50
+        └── 04_detection_yolo/     # [Mục 1.3 - Trường] Biểu đồ hội tụ, PR curve & Confusion Matrix YOLOv8s
 ```
 
 ---
