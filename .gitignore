@@ -1,0 +1,35 @@
+# Python & Virtual Environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ipynb_checkpoints/
+
+# LibreOffice / Editor / OS temp files
+.~lock.*#
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+
+# Large Datasets (tai lai nhanh bang src/download_data.py & src/eda.py)
+data/raw/
+data/processed/bccd_yolo/
+data/processed/*.npz
+
+# Large Model Weights & Colab raw extracts (GitHub limit 100MB/file)
+models/*.pth
+models/*.pt
+models/*.pkl
+models/colab_wbc_results/
+models/colab_yolo_results/
+models/colab_fixed_roi_results/
+*.zip
+
+# Keep lightweight CSV summaries, source code, notebooks, docs & 300 DPI figures!
+!data/processed/*.csv
+!outputs/*.json
+!outputs/figures/**/*.png
