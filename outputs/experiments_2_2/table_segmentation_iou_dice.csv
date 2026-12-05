@@ -1,0 +1,3 @@
+Pipeline,Num_Images,Mean_IoU,Mean_Dice,HitRate_IoU_0.50,Center_Error_px
+Gốc (Hybrid HSV+LAB + Adaptive ROI),358,0.4091,0.5744,0.1592,35.05
+Cải tiến 1.4 (Dual-Zone + Lọc tiểu cầu),358,0.8026,0.8872,0.9972,10.23
