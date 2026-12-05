@@ -1,6 +1,6 @@
 # HƯỚNG DẪN CÀI ĐẶT, CHẠY THỰC NGHIỆM VÀ BÀN GIAO TÍCH HỢP (MỤC 1.4, 2.2, 2.3)
 
-Tài liệu này tổng hợp toàn bộ sản phẩm bàn giao cho trưởng nhóm kiểm tra và tích hợp vào repository chung (`blood-cell-detection`). Toàn bộ công việc được phát triển độc lập trên nhánh cục bộ `feat/tasks-1.4-2.2-2.3`, **không sửa/xóa bất kỳ file nào của thành viên khác**, **không push lên `main`**, và **không tự ý merge**.
+Tài liệu này tổng hợp toàn bộ sản phẩm bàn giao cho trưởng nhóm kiểm tra và tích hợp vào repository chung (`blood-cell-detection`). Toàn bộ công việc được phát triển độc lập trên nhánh cục bộ `feature/duc-1.4-2.2-2.3`, **không sửa/xóa bất kỳ file nào của thành viên khác**, **không push lên `main`**, và **không tự ý merge**.
 
 ---
 
@@ -80,13 +80,13 @@ python src/error_analysis.py
 
 ## 3. Hướng dẫn cho Trưởng nhóm kiểm tra và tích hợp vào nhánh chung
 
-1. **Kiểm tra cách ly nhánh:** Toàn bộ thay đổi hiện nằm gọn trên nhánh cục bộ `feat/tasks-1.4-2.2-2.3`. Không có file nào của nhóm (`src/download_data.py`, `src/eda.py`, `src/preprocessing.py`, `src/image_pipeline.py`, `data/processed/*.csv`, `outputs/colab_wbc_metrics.json`, v.v.) bị chỉnh sửa hoặc xóa.
+1. **Kiểm tra cách ly nhánh:** Toàn bộ thay đổi hiện nằm gọn trên nhánh cục bộ `feature/duc-1.4-2.2-2.3`. Không có file nào của nhóm (`src/download_data.py`, `src/eda.py`, `src/preprocessing.py`, `src/image_pipeline.py`, `data/processed/*.csv`, `outputs/colab_wbc_metrics.json`, v.v.) bị chỉnh sửa hoặc xóa.
 2. **Cách tiếp nhận & review:**
-   - Khi trưởng nhóm đồng ý, thành viên có thể push **riêng nhánh** `feat/tasks-1.4-2.2-2.3` lên remote (hoặc gửi gói zip các file mới liệt kê ở Mục 1).
+   - Khi trưởng nhóm đồng ý, thành viên có thể push **riêng nhánh** `feature/duc-1.4-2.2-2.3` lên remote (hoặc gửi gói zip các file mới liệt kê ở Mục 1).
    - Trưởng nhóm kiểm tra diff bằng lệnh:
      ```bash
      git fetch origin
-     git diff main..origin/feat/tasks-1.4-2.2-2.3 --stat
+     git diff main..origin/feature/duc-1.4-2.2-2.3 --stat
      ```
    - Chạy thử nghiệm 3 lệnh ở Bước 3 phía trên để kiểm chứng.
    - Sau khi duyệt đạt yêu cầu, **Trưởng nhóm tự thực hiện merge** vào `main` và cập nhật trạng thái tích `[x]` cho các mục `1.4`, `2.2`, `2.3` trong `docs/CHECKLIST.md`.
