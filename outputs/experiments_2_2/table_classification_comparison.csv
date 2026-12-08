@@ -1,7 +1,7 @@
-Model,Feature_Dim,Val_Accuracy,Test_Accuracy,Test_Precision_Macro,Test_Recall_Macro,Test_F1_Macro,Train_Time_s,Batch_Infer_Time_s
-Baseline_OrigDIP_RF,346,0.9384,0.6695,0.7176,0.6693,0.6738,7.69,0.166
-Baseline_OrigDIP_SVM,346,0.9451,0.6912,0.7271,0.691,0.6924,63.07,7.745
-Improved_1.4_RF,410,0.9946,0.852,0.8756,0.852,0.8552,6.86,0.191
-Improved_1.4_HistGB,410,0.996,0.8673,0.8832,0.8673,0.8701,58.94,0.344
-Improved_1.4_SVM_RBF,410,0.9873,0.85,0.8691,0.85,0.8518,49.74,6.91
-Improved_1.4_SoftVoting_Ensemble,410,0.9946,0.8685,0.8893,0.8685,0.8709,109.55,8.223
+Model,Feature_Dim,Val_Accuracy,Test_Accuracy,Test_Precision_Macro,Test_Recall_Macro,Test_F1_Macro,TestSimple_71_Accuracy,Train_Time_s,Batch_Infer_Time_s
+Baseline_OrigDIP_RF,346,0.9384,0.6695,0.7176,0.6693,0.6738,0.7324,6.06,0.135
+Baseline_OrigDIP_SVM,346,0.9351,0.6968,0.7252,0.6967,0.6984,0.831,20.16,16.689
+Improved_1.4_RF,418,0.996,0.8762,0.9001,0.8761,0.8789,0.8732,6.64,0.188
+Improved_1.4_SVM_RBF,418,0.9839,0.8725,0.8899,0.8725,0.8747,0.9014,14.66,14.641
+Improved_1.4_HistGB,418,0.998,0.9381,0.9426,0.9382,0.9389,0.9014,56.33,0.319
+Improved_1.4_SoftVoting_Ensemble,418,0.992,0.8854,0.9041,0.8854,0.8878,0.9155,101.27,14.625

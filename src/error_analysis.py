@@ -119,9 +119,9 @@ def _make_dual_overlay(img_bgr: np.ndarray):
     nuc_ov = np.zeros_like(vis)
     nuc_ov[seg["nucleus_mask"] > 0] = (0, 230, 0)
     cyto_ov = np.zeros_like(vis)
-    cyto_ov[seg["cytoplasm_ring"] > 0] = (0, 80, 255)
+    cyto_ov[seg["cytoplasm_inner"] > 0] = (0, 80, 255)
     vis = cv2.addWeighted(vis, 0.74, nuc_ov, 0.26, 0)
-    vis = cv2.addWeighted(vis, 1.0, cyto_ov, 0.26, 0)
+    vis = cv2.addWeighted(vis, 1.0, cyto_ov, 0.32, 0)
     return vis, seg, bmask
 
 

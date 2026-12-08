@@ -1,6 +1,6 @@
-Method,PSNR_mean_dB,PSNR_std_dB,SSIM_mean,SSIM_std,Entropy_gain_bits,RMS_Contrast_gain
-Gaussian Blur (5x5),30.597,0.414,0.9678,0.0025,0.1005,-1.185
-Median Filter (5x5),38.846,1.062,0.9735,0.004,-0.0515,-0.108
-Bilateral Filter,41.608,0.659,0.9752,0.0029,-0.0241,-0.145
-Gốc: Bilateral + CLAHE (2.5),20.425,1.012,0.7948,0.0285,0.7441,3.015
-Cải tiến 1.4: BorderClean + Bilateral + CLAHE (2.0),10.391,1.32,0.7442,0.0367,0.7052,17.491
+Method,PSNR_Valid_dB,PSNR_Valid_Std,SSIM_Valid,SSIM_Valid_Std,PSNR_FullFrame_dB,Entropy_Gain_bits,RMS_Contrast_Gain
+Gaussian Blur (5x5),44.598,0.91,0.985,0.0022,30.597,-0.0287,-0.373
+Median Filter (5x5),42.992,0.851,0.9777,0.0032,38.846,-0.0442,-0.305
+Bilateral Filter (d=7),42.715,0.634,0.9752,0.0029,41.608,-0.0482,-0.525
+Gốc: Bilateral + CLAHE (clip=2.5),19.791,1.023,0.8347,0.0248,20.425,0.7924,20.002
+Cải tiến 1.4: BorderClean + Bilateral + CLAHE (clip=2.0),20.808,1.096,0.864,0.0207,10.391,0.7107,17.605

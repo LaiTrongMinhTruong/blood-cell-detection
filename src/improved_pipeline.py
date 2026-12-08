@@ -1,22 +1,24 @@
 """
-Mục 1.4: Module Đề xuất & Triển khai Cải tiến Pipeline Xử lý ảnh số (Improved DIP Pipeline)
+Mục 1.4: Module Đề xuất & Triển khai Cải tiến Pipeline Xử lý ảnh số (Improved DIP Pipeline v2)
 Dự án: Nhận diện và Phát hiện Tế bào máu (Blood Cell Detection)
 
-Các cải tiến cốt lõi so với phương pháp gốc (src/image_pipeline.py):
-  1. Khử viền đen tam giác do xoay ảnh (Border-Artifact Detection & Background Median Fill):
-     Loại bỏ hoàn toàn 4 góc đen (V <= 25 tiếp giáp biên ảnh) trước khi CLAHE và trích đặc trưng,
-     ngăn chặn biên giả trong HOG và sai lệch thống kê màu sắc.
-  2. Cắt ROI Cố định Tỉ lệ (Fixed-Scale Centered ROI 160x160 với Reflect Padding) & Lọc nhiễu tiểu cầu:
-     Bảo toàn 100% tỉ lệ kích thước vật lý giữa bạch cầu và hồng cầu xung quanh (~7 um),
-     khắc phục nhược điểm phóng đại méo tỉ lệ của Adaptive Bounding-Box ROI gốc (nguyên nhân chính
-     gây nhầm lẫn giữa Monocyte và Neutrophil / Lymphocyte).
-  3. Phân tách Song vùng Nhân - Vành Bào tương (Dual-Zone Nucleus + Perinuclear Cytoplasm Ring):
-     Tách riêng mặt nạ nhân (Nucleus Mask) và vành bào tương quanh nhân (Cytoplasm Ring)
-     để đo chỉ số hạt ái toan (Eosinophilic Redness Index trên kênh a* của CIE-Lab) —
-     đặc trưng huyết học then chốt phân biệt Eosinophil với Neutrophil.
-  4. Bộ đặc trưng Hình thái học & Kết cấu Đa tỉ lệ nâng cao (410 chiều):
-     Kết hợp 12 đặc trưng hình học + 7 bất biến Hu Moments + 34 đặc trưng màu song vùng & huyết học
-     + 5 GLCM + 28 Uniform LBP đa bán kính (R=1, R=2) + 324 HOG trên Fixed-Scale ROI sạch viền.
+Các cải tiến chuyên sâu so với phương pháp gốc (src/image_pipeline.py):
+  1. Khử viền đen tam giác do xoay ảnh (Border-Artifact Detection & Plasma Percentile-75 Fill):
+     Chỉ xóa các thành phần liên thông tối (V <= 25) tiếp giáp biên ngoài ảnh, bảo toàn 100% nhân tối ở giữa,
+     loại bỏ hoàn toàn biên giả độ tương phản cao trước khi qua Bilateral Filter và CLAHE (clipLimit=2.0).
+  2. Phân đoạn Song vùng Nhân – Vành Bào tương Nội vi Lọc Huyết tương (Dual-Zone Segmentation):
+     - Lọc nhiễu tiểu cầu bằng điều kiện kép (khoảng cách <= 55 px VÀ diện tích >= 12% thùy chính).
+     - Xây dựng Vành Bào tương Nội vi (bán kính 2..11 px) kết hợp lọc nền huyết tương (loại vùng S < 18 & L* > 218),
+       giảm thiểu hiện tượng hồng cầu lân cận tràn vào làm nhiễu màu bào tương.
+  3. Cắt ROI Cố định Tỉ lệ (Fixed-Scale Centered ROI 160x160 với BORDER_REFLECT_101):
+     Bảo toàn tuyệt đối tỉ lệ kích thước vật lý giữa bạch cầu và hồng cầu xung quanh (~7-8 um).
+  4. Bộ đặc trưng Hình thái – Huyết học – Kết cấu Độ phân giải cao (418 chiều):
+     - Nhóm 1 [0:21]   (21 chiều): 14 đặc trưng hình thái & độ lõm (Concavity) + 7 bất biến Log-Hu Moments.
+     - Nhóm 2 [21:61]  (40 chiều): Màu sắc & độ thô chất nhiễm sắc Nhân (15) + Màu & độ hạt Vành Bào tương Nội vi (20)
+                                   + 5 chỉ số Huyết học chuyên biệt (Hạt ái toan Eosinophil, Bào tương xám-lam Monocyte, Delta LAB).
+     - Nhóm 3 [61:94]  (33 chiều): Kết cấu trên ROI độ phân giải cao 128x128 (5 GLCM + 28 Uniform LBP đa bán kính R=1, R=2)
+                                   giữ nguyên cấu trúc hạt vi thể thay vì hạ mẫu sớm xuống 64x64.
+     - Nhóm 4 [94:418] (324 chiều): Gradient định hướng HOG trên Fixed-Scale ROI 64x64 sạch viền.
 """
 
 from pathlib import Path
@@ -30,9 +32,16 @@ from skimage.metrics import structural_similarity as ssim_metric
 
 WBC_CLASSES = ["EOSINOPHIL", "LYMPHOCYTE", "MONOCYTE", "NEUTROPHIL"]
 
+FEATURE_GROUPS = {
+    "Morphology_Hu (21)": (0, 21),
+    "DualZone_Color_Hema (40)": (21, 61),
+    "HighRes_GLCM_LBP (33)": (61, 94),
+    "FixedScale_HOG (324)": (94, 418),
+}
+
 
 def imread_unicode(path: str) -> np.ndarray:
-    """Đọc ảnh an toàn với đường dẫn có ký tự Unicode/tiếng Việt trên Windows và Linux."""
+    """Đọc ảnh an toàn với đường dẫn chứa ký tự Unicode/tiếng Việt trên Windows, Linux và macOS."""
     data = np.fromfile(str(path), dtype=np.uint8)
     img = cv2.imdecode(data, cv2.IMREAD_COLOR)
     if img is None:
@@ -43,8 +52,7 @@ def imread_unicode(path: str) -> np.ndarray:
 def resolve_split_dataframe(project_root: Path, split_csv: str) -> pd.DataFrame:
     """
     Đọc file CSV chia tập chuẩn của nhóm (data/processed/{train,val,test}.csv)
-    và ánh xạ đường dẫn ảnh sang máy cục bộ (tương thích Windows/Linux/Mac)
-    mà KHÔNG làm thay đổi file CSV gốc của nhóm.
+    và ánh xạ đường dẫn sang máy cục bộ mà KHÔNG chỉnh sửa file CSV gốc của nhóm.
     """
     csv_path = project_root / "data" / "processed" / split_csv
     df = pd.read_csv(csv_path)
@@ -56,19 +64,37 @@ def resolve_split_dataframe(project_root: Path, split_csv: str) -> pd.DataFrame:
         fname = orig.split("/")[-1]
         split_name = str(row["original_split"])
         label = str(row["label"])
-        local_path = raw_root / split_name / label / fname
-        resolved_paths.append(str(local_path))
+        resolved_paths.append(str(raw_root / split_name / label / fname))
 
     out = df.copy()
     out["local_filepath"] = resolved_paths
     return out
 
 
+def collect_test_simple_dataframe(project_root: Path) -> pd.DataFrame:
+    """Thu thập tập TEST_SIMPLE (71 ảnh gốc không xoay viền của Kaggle) để kiểm chứng độc lập."""
+    simple_root = project_root / "data" / "raw" / "blood-cells" / "TEST_SIMPLE"
+    rows = []
+    if simple_root.exists():
+        for cls in WBC_CLASSES:
+            cls_dir = simple_root / cls
+            if not cls_dir.exists():
+                continue
+            for p in sorted(cls_dir.glob("*.*")):
+                if p.suffix.lower() in {".jpg", ".jpeg", ".png"}:
+                    rows.append({
+                        "filepath": str(p),
+                        "local_filepath": str(p),
+                        "label": cls,
+                        "original_split": "TEST_SIMPLE",
+                    })
+    return pd.DataFrame(rows)
+
+
 def detect_black_rotation_border(img_bgr: np.ndarray, v_thresh: int = 25) -> np.ndarray:
     """
     Phát hiện chính xác vùng viền đen tam giác do xoay ảnh (chỉ lấy các thành phần tối
-    tiếp giáp với biên ngoài của ảnh, tránh nhầm với nhân tế bào tối ở giữa ảnh).
-    Trả về mặt nạ nhị phân uint8 (255 = viền đen cần khử, 0 = vùng tiêu bản hợp lệ).
+    tiếp giáp với biên ngoài của khung ảnh, tuyệt đối không xóa nhầm nhân tối ở giữa ảnh).
     """
     hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
     dark = (hsv[:, :, 2] <= v_thresh).astype(np.uint8)
@@ -90,7 +116,6 @@ def detect_black_rotation_border(img_bgr: np.ndarray, v_thresh: int = 25) -> np.
         if border_ids:
             for bid in border_ids:
                 border_mask[labels == bid] = 255
-            # Giãn nhẹ 3px để loại bỏ dải chuyển tiếp xám-đen ở mép xoay
             kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
             border_mask = cv2.dilate(border_mask, kernel, iterations=1)
 
@@ -98,16 +123,12 @@ def detect_black_rotation_border(img_bgr: np.ndarray, v_thresh: int = 25) -> np.
 
 
 def clean_rotation_borders(img_bgr: np.ndarray, v_thresh: int = 25):
-    """
-    Khử viền đen xoay bằng cách thay thế vùng biên đen bằng màu nền trung vị (median plasma color)
-    của chính tiêu bản máu, giúp loại bỏ biên giả độ tương phản cao.
-    """
+    """Thay thế vùng viền đen xoay bằng màu nền huyết tương (phân vị thứ 75 trên vùng hợp lệ)."""
     border_mask = detect_black_rotation_border(img_bgr, v_thresh=v_thresh)
     valid_mask = cv2.bitwise_not(border_mask)
 
     cleaned = img_bgr.copy()
     if np.any(border_mask > 0) and np.any(valid_mask > 0):
-        # Ước lượng màu nền huyết tương từ các pixel sáng nhất trong vùng hợp lệ
         valid_pixels = img_bgr[valid_mask > 0]
         bg_color = np.percentile(valid_pixels, 75, axis=0).astype(np.uint8)
         cleaned[border_mask > 0] = bg_color
@@ -117,10 +138,10 @@ def clean_rotation_borders(img_bgr: np.ndarray, v_thresh: int = 25):
 
 def preprocess_improved(img_bgr: np.ndarray, clip_limit: float = 2.0):
     """
-    Cải tiến Tiền xử lý (Mục 1.4):
-      1. Khử viền đen xoay (Border-Artifact Clean)
-      2. Lọc song phương (Bilateral Filter d=7, sigmaColor=50, sigmaSpace=50) giữ sắc biên nhân
-      3. Cân bằng tương phản cục bộ CLAHE trên kênh L (CIE-Lab, clipLimit=2.0, tile=8x8)
+    Chuỗi Tiền xử lý Cải tiến Mục 1.4 (đúng thứ tự vật lý):
+      1. Khử viền đen xoay (tránh biên giả khi lọc và cân bằng lược đồ xám cục bộ)
+      2. Lọc song phương Bilateral Filter (d=7, sigmaColor=50, sigmaSpace=50)
+      3. Cân bằng tương phản cục bộ CLAHE trên riêng kênh L* (CIE-Lab, clipLimit=2.0, tile=8x8)
     """
     cleaned, border_mask = clean_rotation_borders(img_bgr)
     denoised = cv2.bilateralFilter(cleaned, d=7, sigmaColor=50, sigmaSpace=50)
@@ -134,22 +155,37 @@ def preprocess_improved(img_bgr: np.ndarray, clip_limit: float = 2.0):
 
 def compute_enhancement_metrics(orig_bgr: np.ndarray, proc_bgr: np.ndarray, valid_mask: np.ndarray = None) -> dict:
     """
-    Tính các chỉ số chất lượng ảnh chuẩn Xử lý ảnh số (dùng cho Mục 2.2):
-      - PSNR (dB) và SSIM giữa ảnh gốc và ảnh sau tiền xử lý
-      - Shannon Entropy (bits) của kênh độ sáng L trước và sau xử lý
-      - RMS Contrast (độ lệch chuẩn kênh L trên vùng tiêu bản hợp lệ)
+    Tính bộ độ đo chất lượng ảnh chuẩn Xử lý ảnh số trên VÙNG TIÊU BẢN HỢP LỆ (valid_mask > 0):
+      - Masked PSNR (dB) & Masked SSIM: phản ánh trung thực độ bảo toàn cấu trúc sinh học,
+        không bị nhiễu giả bởi vùng góc đen xoay đã chủ động khử bỏ.
+      - Full-frame PSNR (dB): giữ lại để đối chiếu toàn khung.
+      - Shannon Entropy (bits) & RMS Contrast trên vùng tiêu bản hợp lệ.
     """
     orig_gray = cv2.cvtColor(orig_bgr, cv2.COLOR_BGR2GRAY)
     proc_gray = cv2.cvtColor(proc_bgr, cv2.COLOR_BGR2GRAY)
 
-    psnr_val = float(psnr_metric(orig_gray, proc_gray, data_range=255))
-    ssim_val = float(ssim_metric(orig_gray, proc_gray, data_range=255))
+    psnr_full = float(psnr_metric(orig_gray, proc_gray, data_range=255))
+    ssim_full, ssim_map = ssim_metric(orig_gray, proc_gray, data_range=255, full=True)
+
+    if valid_mask is not None and np.any(valid_mask > 0):
+        # Co nhẹ 3px trên valid_mask để cửa sổ SSIM 7x7 không chạm biên khử góc
+        eroded_valid = cv2.erode(
+            valid_mask,
+            cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)),
+            iterations=1,
+        )
+        m_bool = (eroded_valid > 0) if np.any(eroded_valid > 0) else (valid_mask > 0)
+        diff = orig_gray[m_bool].astype(np.float64) - proc_gray[m_bool].astype(np.float64)
+        mse_valid = float(np.mean(diff ** 2))
+        psnr_valid = 99.0 if mse_valid < 1e-10 else float(10.0 * np.log10((255.0 ** 2) / mse_valid))
+        ssim_valid = float(np.mean(ssim_map[m_bool]))
+    else:
+        m_bool = np.ones_like(orig_gray, dtype=bool)
+        psnr_valid = psnr_full
+        ssim_valid = float(ssim_full)
 
     def _entropy_and_rms(gray_img):
-        if valid_mask is not None and np.any(valid_mask > 0):
-            vals = gray_img[valid_mask > 0]
-        else:
-            vals = gray_img.ravel()
+        vals = gray_img[m_bool]
         hist, _ = np.histogram(vals, bins=256, range=(0, 256))
         prob = hist[hist > 0] / float(vals.size)
         ent = float(-np.sum(prob * np.log2(prob)))
@@ -160,8 +196,10 @@ def compute_enhancement_metrics(orig_bgr: np.ndarray, proc_bgr: np.ndarray, vali
     ent_proc, rms_proc = _entropy_and_rms(proc_gray)
 
     return {
-        "psnr_db": psnr_val,
-        "ssim": ssim_val,
+        "psnr_valid_db": psnr_valid,
+        "psnr_full_db": psnr_full,
+        "ssim_valid": ssim_valid,
+        "ssim_full": float(ssim_full),
         "entropy_orig": ent_orig,
         "entropy_proc": ent_proc,
         "entropy_gain": ent_proc - ent_orig,
@@ -173,20 +211,21 @@ def compute_enhancement_metrics(orig_bgr: np.ndarray, proc_bgr: np.ndarray, vali
 
 def segment_wbc_dual_zone(img_enhanced_bgr: np.ndarray, border_mask: np.ndarray = None):
     """
-    Phân đoạn Song vùng Nhân - Bào tương (Dual-Zone Segmentation):
-      - Bước 1: Tạo bản đồ nhân tím lai ghép HSV + LAB trên vùng tiêu bản sạch biên.
-      - Bước 2: Phân ngưỡng tự động Otsu + Hình thái học (Opening 5x5 -> Closing 11x11).
-      - Bước 3: Lọc nhiễu tiểu cầu (chỉ gom các thùy nhân cách nhân chính <= 55px và diện tích >= 12% nhân chính).
-      - Bước 4: Đếm thùy nhân bằng Distance Transform + Watershed trên riêng cụm nhân chính.
-      - Bước 5: Tạo mặt nạ Vành Bào tương quanh nhân (Cytoplasm Ring) bằng phép giãn hình thái học.
+    Phân đoạn Song vùng Nhân – Bào tương Nội vi (Dual-Zone Segmentation v2):
+      - Bản đồ nhân tím lai ghép HSV + LAB trên vùng tiêu bản hợp lệ.
+      - Phân ngưỡng tự động Otsu (sàn 30) + Opening (5x5) -> Closing (11x11, 2 vòng).
+      - Lọc tiểu cầu bằng ngưỡng kép: khoảng cách <= 55 px VÀ diện tích >= 12% thùy lớn nhất.
+      - Tạo 2 mặt nạ bào tương:
+          * cytoplasm_inner (bán kính 2..11 px, đã lọc nền huyết tương trắng): dùng để đo màu & hạt bào tương
+            mà không bị hồng cầu ở xa tràn vào.
+          * cytoplasm_ring (bán kính 2..18 px): bao phủ toàn bộ ranh giới tế bào để định vị hộp giới hạn WBC.
     """
     h, w = img_enhanced_bgr.shape[:2]
     hsv = cv2.cvtColor(img_enhanced_bgr, cv2.COLOR_BGR2HSV)
     h_ch, s_ch, v_ch = cv2.split(hsv)
     lab = cv2.cvtColor(img_enhanced_bgr, cv2.COLOR_BGR2LAB)
-    _, _, b_ch = cv2.split(lab)
+    l_ch, _, b_ch = cv2.split(lab)
 
-    # Vùng tiêu bản hợp lệ (loại trừ viền xoay đã phát hiện)
     if border_mask is not None:
         valid_region = cv2.bitwise_not(border_mask)
     else:
@@ -197,7 +236,6 @@ def segment_wbc_dual_zone(img_enhanced_bgr: np.ndarray, border_mask: np.ndarray 
             iterations=1,
         )
 
-    # Bản đồ nhân tím-xanh (triệt tiêu hồng cầu có b* > 128)
     blue_excess = np.clip(128.0 - b_ch.astype(np.float32), 0, 128) * 2.0
     purple_hue = ((h_ch >= 95) & (h_ch <= 168)).astype(np.float32)
     purple_map = np.clip(
@@ -208,20 +246,17 @@ def segment_wbc_dual_zone(img_enhanced_bgr: np.ndarray, border_mask: np.ndarray 
     purple_map = cv2.bitwise_and(purple_map, purple_map, mask=valid_region)
     purple_blur = cv2.GaussianBlur(purple_map, (5, 5), 0)
 
-    # Otsu thresholding có sàn tối thiểu
     otsu_val, binary_otsu = cv2.threshold(
         purple_blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
     )
     if otsu_val < 30:
         _, binary_otsu = cv2.threshold(purple_blur, 30, 255, cv2.THRESH_BINARY)
 
-    # Morphology Opening -> Closing
     k_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     k_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))
     mask_open = cv2.morphologyEx(binary_otsu, cv2.MORPH_OPEN, k_open, iterations=1)
     mask_clean = cv2.morphologyEx(mask_open, cv2.MORPH_CLOSE, k_close, iterations=2)
 
-    # Tìm và lọc cụm nhân chính (loại tiểu cầu rời rạc)
     contours, _ = cv2.findContours(mask_clean, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     valid_cnts = [c for c in contours if cv2.contourArea(c) >= 180]
 
@@ -243,40 +278,46 @@ def segment_wbc_dual_zone(img_enhanced_bgr: np.ndarray, border_mask: np.ndarray 
             c_area = cv2.contourArea(c)
             x2, y2, bw2, bh2 = cv2.boundingRect(c)
             cx2, cy2 = x2 + bw2 / 2.0, y2 + bh2 / 2.0
-            dist = np.hypot(cx_main - cx2, cy_main - cy2)
-            # Chỉ gom các thùy nhân thật sự thuộc cùng bạch cầu (tránh tiểu cầu nhỏ ở xa)
-            if dist <= 55.0 and c_area >= 0.12 * largest_area:
+            if np.hypot(cx_main - cx2, cy_main - cy2) <= 55.0 and c_area >= 0.12 * largest_area:
                 cluster_cnts.append(c)
 
         cv2.drawContours(nucleus_mask, cluster_cnts, -1, 255, thickness=cv2.FILLED)
 
-    # Đếm số thùy nhân bằng Distance Transform + Watershed trên cụm nhân chính
     watershed_lobes = 0
     if np.any(nucleus_mask > 0):
         dist = cv2.distanceTransform(nucleus_mask, cv2.DIST_L2, 5)
-        if dist.max() > 0:
-            _, sure_fg = cv2.threshold(dist, 0.50 * dist.max(), 255, 0)
+        dist_smooth = cv2.GaussianBlur(dist, (5, 5), 0)
+        if dist_smooth.max() > 0:
+            _, sure_fg = cv2.threshold(dist_smooth, 0.48 * dist_smooth.max(), 255, 0)
             sure_fg = np.uint8(sure_fg)
             n_comp, _ = cv2.connectedComponents(sure_fg)
             watershed_lobes = max(1, n_comp - 1)
 
-    # Tạo Mặt nạ Vành Bào tương (Cytoplasm Ring: dilation 18px - dilation 2px - nucleus)
     if np.any(nucleus_mask > 0):
-        k_outer = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (37, 37))  # bán kính ~18px
-        k_inner = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))    # bán kính ~2px
-        dil_outer = cv2.dilate(nucleus_mask, k_outer, iterations=1)
-        dil_inner = cv2.dilate(nucleus_mask, k_inner, iterations=1)
-        cytoplasm_ring = cv2.subtract(dil_outer, dil_inner)
-        cytoplasm_ring = cv2.bitwise_and(cytoplasm_ring, valid_region)
+        k_outer_18 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (37, 37))  # r ~ 18px (toàn tế bào)
+        k_inner_11 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (23, 23))  # r ~ 11px (bào tương nội vi)
+        k_margin_2 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))    # r ~ 2px  (đệm màng nhân)
+
+        dil_18 = cv2.dilate(nucleus_mask, k_outer_18, iterations=1)
+        dil_11 = cv2.dilate(nucleus_mask, k_inner_11, iterations=1)
+        dil_02 = cv2.dilate(nucleus_mask, k_margin_2, iterations=1)
+
+        cytoplasm_ring = cv2.bitwise_and(cv2.subtract(dil_18, dil_02), valid_region)
+        raw_inner = cv2.bitwise_and(cv2.subtract(dil_11, dil_02), valid_region)
+
+        # Loại trừ nền huyết tương trắng nhạt (S < 18 và L* > 218) khỏi vành bào tương nội vi
+        non_plasma = ((s_ch >= 18) | (l_ch <= 218)).astype(np.uint8) * 255
+        cytoplasm_inner = cv2.bitwise_and(raw_inner, non_plasma)
+        if np.count_nonzero(cytoplasm_inner) < 30:
+            cytoplasm_inner = raw_inner
     else:
         cytoplasm_ring = np.zeros((h, w), dtype=np.uint8)
+        cytoplasm_inner = np.zeros((h, w), dtype=np.uint8)
 
-    # Tính tâm cụm nhân (cx, cy)
     if np.any(nucleus_mask > 0):
         m = cv2.moments(nucleus_mask)
         if m["m00"] > 0:
-            cx = int(m["m10"] / m["m00"])
-            cy = int(m["m01"] / m["m00"])
+            cx, cy = int(m["m10"] / m["m00"]), int(m["m01"] / m["m00"])
         else:
             cx, cy = w // 2, h // 2
     else:
@@ -288,6 +329,7 @@ def segment_wbc_dual_zone(img_enhanced_bgr: np.ndarray, border_mask: np.ndarray 
         "mask_clean": mask_clean,
         "nucleus_mask": nucleus_mask,
         "cytoplasm_ring": cytoplasm_ring,
+        "cytoplasm_inner": cytoplasm_inner,
         "cluster_contours": cluster_cnts,
         "main_contour": main_contour,
         "contour_lobes": len(cluster_cnts),
@@ -301,10 +343,7 @@ def extract_fixed_scale_roi_v2(
     centroid: tuple[int, int],
     crop_size: int = 160,
 ):
-    """
-    Cắt ROI Cố định Tỉ lệ (Fixed-Scale Centered ROI 160x160) dùng BORDER_REFLECT_101
-    khi tế bào nằm sát mép ảnh, đảm bảo không bao giờ làm méo tỉ lệ kích thước tế bào.
-    """
+    """Cắt ROI Cố định Tỉ lệ (160x160) dùng BORDER_REFLECT_101 bảo toàn 100% tỉ lệ kích thước vật lý."""
     h, w = img_enhanced_bgr.shape[:2]
     cx, cy = centroid
     half = crop_size // 2
@@ -323,14 +362,12 @@ def extract_fixed_scale_roi_v2(
             pad_right,
             borderType=cv2.BORDER_REFLECT_101,
         )
-        cx_p = cx + pad_left
-        cy_p = cy + pad_top
+        cx_p, cy_p = cx + pad_left, cy + pad_top
     else:
         padded = img_enhanced_bgr
         cx_p, cy_p = cx, cy
 
-    x1 = cx_p - half
-    y1 = cy_p - half
+    x1, y1 = cx_p - half, cy_p - half
     roi = padded[y1 : y1 + crop_size, x1 : x1 + crop_size]
     bbox_orig = (max(0, cx - half), max(0, cy - half), min(w, cx + half), min(h, cy + half))
     return roi, bbox_orig
@@ -338,30 +375,21 @@ def extract_fixed_scale_roi_v2(
 
 def extract_improved_features(img_bgr: np.ndarray) -> np.ndarray:
     """
-    Trích xuất vector đặc trưng cải tiến Mục 1.4 (410 chiều):
-      1. Hình thái học & Bất biến Hu (19 chiều):
-         Total Area, Main Area, Perimeter, Circularity, Solidity, Extent, Eccentricity,
-         Aspect Ratio, Equivalent Diameter, Nucleus/ROI Area Ratio, Contour Lobes,
-         Watershed Lobes + 7 Log-Hu Moments.
-      2. Màu sắc Song vùng Nhân - Bào tương & Chỉ số Huyết học (34 chiều):
-         - Nhân (12): Mean & Std của LAB(3) + HSV(3) trên riêng Nucleus Mask.
-         - Vành Bào tương (18): Mean, Std, P85 của LAB(3) + HSV(3) trên riêng Cytoplasm Ring.
-         - Chỉ số huyết học (4): Eosinophilic Redness Ratio (a* > 136),
-           hiệu tương phản L*, a*, b* giữa bào tương và nhân.
-      3. Kết cấu Đa tỉ lệ (33 chiều):
-         - GLCM (5): Contrast, Dissimilarity, Homogeneity, Energy, Correlation.
-         - Uniform LBP R=1, P=8 (10 bins) + Uniform LBP R=2, P=16 (18 bins).
-      4. Gradient Định hướng HOG trên Fixed-Scale ROI 64x64 (324 chiều).
-    Tổng cộng: 19 + 34 + 33 + 324 = 410 đặc trưng.
+    Trích xuất vector đặc trưng Cải tiến Mục 1.4 (418 chiều):
+      - Nhóm 1 [0:21]   (21): 14 đặc trưng hình thái & độ lõm hạt đậu (Concavity) + 7 Log-Hu Moments.
+      - Nhóm 2 [21:61]  (40): Màu & độ thô chất nhiễm sắc Nhân (15) + Màu & độ hạt Vành Bào tương Nội vi (20)
+                              + 5 chỉ số Huyết học chuyên biệt (Eosinophil Granule Index, Monocyte Blue-Gray Index, Delta LAB).
+      - Nhóm 3 [61:94]  (33): Kết cấu vi thể trên ROI 128x128 (5 GLCM + 28 Uniform LBP R=1, R=2).
+      - Nhóm 4 [94:418] (324): HOG định hướng trên Fixed-Scale ROI 64x64.
     """
     enhanced, _, border_mask = preprocess_improved(img_bgr, clip_limit=2.0)
     seg = segment_wbc_dual_zone(enhanced, border_mask=border_mask)
     roi_bgr, _ = extract_fixed_scale_roi_v2(enhanced, seg["centroid"], crop_size=160)
 
     nuc_mask = seg["nucleus_mask"]
-    cyto_mask = seg["cytoplasm_ring"]
+    cyto_inner = seg["cytoplasm_inner"]
 
-    # --- 1. Hình thái học & Hu Moments (19) ---
+    # --- 1. Hình thái học, Độ lõm (Concavity) & 7 Log-Hu Moments (21 chiều) ---
     total_area = float(np.count_nonzero(nuc_mask))
     cnt = seg["main_contour"]
     if cnt is not None and len(cnt) >= 5:
@@ -370,6 +398,8 @@ def extract_improved_features(img_bgr: np.ndarray) -> np.ndarray:
         circularity = (4.0 * np.pi * main_area) / (perimeter ** 2 + 1e-6)
         hull_area = float(cv2.contourArea(cv2.convexHull(cnt)))
         solidity = main_area / (hull_area + 1e-6)
+        concavity_area = max(0.0, hull_area - main_area)
+        concavity_ratio = concavity_area / (hull_area + 1e-6)
         _, _, bw, bh = cv2.boundingRect(cnt)
         extent = main_area / (float(bw * bh) + 1e-6)
         aspect_ratio = float(min(bw, bh)) / (float(max(bw, bh)) + 1e-6)
@@ -379,11 +409,11 @@ def extract_improved_features(img_bgr: np.ndarray) -> np.ndarray:
             eccentricity = float(np.sqrt(max(0.0, 1.0 - (min(ma, MA) / (max(ma, MA) + 1e-6)) ** 2)))
         except cv2.error:
             eccentricity = 0.0
-        # 7 Log-transformed Hu Moments trên toàn bộ nucleus_mask
         hu = cv2.HuMoments(cv2.moments(nuc_mask)).ravel()
         hu_log = -np.sign(hu) * np.log10(np.abs(hu) + 1e-12)
     else:
-        main_area = perimeter = circularity = solidity = extent = aspect_ratio = equiv_diam = eccentricity = 0.0
+        main_area = perimeter = circularity = solidity = concavity_area = concavity_ratio = 0.0
+        extent = aspect_ratio = equiv_diam = eccentricity = 0.0
         hu_log = np.zeros(7, dtype=np.float32)
 
     nc_ratio = total_area / float(160 * 160)
@@ -394,6 +424,8 @@ def extract_improved_features(img_bgr: np.ndarray) -> np.ndarray:
             perimeter,
             circularity,
             solidity,
+            concavity_area,
+            concavity_ratio,
             extent,
             eccentricity,
             aspect_ratio,
@@ -405,53 +437,76 @@ def extract_improved_features(img_bgr: np.ndarray) -> np.ndarray:
         hu_log.astype(np.float32),
     ])
 
-    # --- 2. Màu sắc Song vùng & Chỉ số Huyết học (34) ---
+    # --- 2. Màu Song vùng, Độ thô Chất nhiễm sắc & Chỉ số Huyết học (40 chiều) ---
     enh_lab = cv2.cvtColor(enhanced, cv2.COLOR_BGR2LAB).astype(np.float32)
     enh_hsv = cv2.cvtColor(enhanced, cv2.COLOR_BGR2HSV).astype(np.float32)
+    enh_gray = cv2.cvtColor(enhanced, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    lap_abs = np.abs(cv2.Laplacian(enh_gray, cv2.CV_32F, ksize=3))
+    gx = cv2.Sobel(enh_gray, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(enh_gray, cv2.CV_32F, 0, 1, ksize=3)
+    grad_mag = np.hypot(gx, gy)
 
     if np.any(nuc_mask > 0):
-        nuc_lab = enh_lab[nuc_mask > 0]
-        nuc_hsv = enh_hsv[nuc_mask > 0]
+        n_idx = nuc_mask > 0
+        nuc_lab = enh_lab[n_idx]
+        nuc_hsv = enh_hsv[n_idx]
         nuc_lab_mean, nuc_lab_std = nuc_lab.mean(axis=0), nuc_lab.std(axis=0)
         nuc_hsv_mean, nuc_hsv_std = nuc_hsv.mean(axis=0), nuc_hsv.std(axis=0)
+        nuc_tex = np.array([
+            float(enh_gray[n_idx].std()),
+            float(lap_abs[n_idx].std()),
+            float(grad_mag[n_idx].mean()),
+        ], dtype=np.float32)
     else:
         nuc_lab_mean = nuc_lab_std = nuc_hsv_mean = nuc_hsv_std = np.zeros(3, dtype=np.float32)
+        nuc_tex = np.zeros(3, dtype=np.float32)
 
-    if np.any(cyto_mask > 0):
-        cyto_lab = enh_lab[cyto_mask > 0]
-        cyto_hsv = enh_hsv[cyto_mask > 0]
+    if np.any(cyto_inner > 0):
+        c_idx = cyto_inner > 0
+        cyto_lab = enh_lab[c_idx]
+        cyto_hsv = enh_hsv[c_idx]
         cyto_lab_mean = cyto_lab.mean(axis=0)
         cyto_lab_std = cyto_lab.std(axis=0)
         cyto_lab_p85 = np.percentile(cyto_lab, 85, axis=0).astype(np.float32)
         cyto_hsv_mean = cyto_hsv.mean(axis=0)
         cyto_hsv_std = cyto_hsv.std(axis=0)
         cyto_hsv_p85 = np.percentile(cyto_hsv, 85, axis=0).astype(np.float32)
-        # Chỉ số hạt ái toan (Eosinophil có các hạt đỏ-cam trong bào tương: a* > 136)
-        eos_red_ratio = float(np.mean(cyto_lab[:, 1] > 136.0))
+        cyto_tex = np.array([
+            float(lap_abs[c_idx].std()),
+            float(grad_mag[c_idx].mean()),
+        ], dtype=np.float32)
+        # Hạt ái toan Eosinophil: sắc đỏ-cam cao (a* > 136) VÀ độ bão hòa S > 35 (loại hồng cầu nhạt)
+        eos_granule_ratio = float(np.mean((cyto_lab[:, 1] > 136.0) & (cyto_hsv[:, 1] > 35.0)))
+        # Bào tương xám-lam của Monocyte: thiên lam nhẹ (b* < 126) và không đỏ (a* < 134)
+        mono_bluegray_ratio = float(np.mean((cyto_lab[:, 2] < 126.0) & (cyto_lab[:, 1] < 134.0)))
     else:
         cyto_lab_mean = cyto_lab_std = cyto_lab_p85 = np.zeros(3, dtype=np.float32)
         cyto_hsv_mean = cyto_hsv_std = cyto_hsv_p85 = np.zeros(3, dtype=np.float32)
-        eos_red_ratio = 0.0
+        cyto_tex = np.zeros(2, dtype=np.float32)
+        eos_granule_ratio = 0.0
+        mono_bluegray_ratio = 0.0
 
     hema_feats = np.array([
-        eos_red_ratio,
+        eos_granule_ratio,
+        mono_bluegray_ratio,
         cyto_lab_mean[0] - nuc_lab_mean[0],
         cyto_lab_mean[1] - nuc_lab_mean[1],
         cyto_lab_mean[2] - nuc_lab_mean[2],
     ], dtype=np.float32)
 
-    color_feats = np.concatenate([
-        nuc_lab_mean, nuc_lab_std, nuc_hsv_mean, nuc_hsv_std,
+    color_hema_feats = np.concatenate([
+        nuc_lab_mean, nuc_lab_std, nuc_hsv_mean, nuc_hsv_std, nuc_tex,
         cyto_lab_mean, cyto_lab_std, cyto_lab_p85,
-        cyto_hsv_mean, cyto_hsv_std, cyto_hsv_p85,
+        cyto_hsv_mean, cyto_hsv_std, cyto_hsv_p85, cyto_tex,
         hema_feats,
     ]).astype(np.float32)
 
-    # --- 3. Kết cấu Đa tỉ lệ: GLCM (5) + Uniform LBP (28) ---
-    roi_64 = cv2.resize(roi_bgr, (64, 64), interpolation=cv2.INTER_AREA)
-    roi_gray = cv2.cvtColor(roi_64, cv2.COLOR_BGR2GRAY)
-
-    roi_q = (roi_gray // 8).astype(np.uint8)
+    # --- 3. Kết cấu Vi thể trên ROI độ phân giải cao 128x128: GLCM (5) + Uniform LBP (28) = 33 chiều ---
+    roi_128_gray = cv2.cvtColor(
+        cv2.resize(roi_bgr, (128, 128), interpolation=cv2.INTER_AREA),
+        cv2.COLOR_BGR2GRAY,
+    )
+    roi_q = (roi_128_gray // 8).astype(np.uint8)
     glcm = graycomatrix(
         roi_q,
         distances=[1, 2],
@@ -468,10 +523,10 @@ def extract_improved_features(img_bgr: np.ndarray) -> np.ndarray:
         graycoprops(glcm, "correlation").mean(),
     ], dtype=np.float32)
 
-    lbp1 = local_binary_pattern(roi_gray, P=8, R=1, method="uniform")
+    lbp1 = local_binary_pattern(roi_128_gray, P=8, R=1, method="uniform")
     hist_lbp1, _ = np.histogram(lbp1.ravel(), bins=np.arange(0, 11), range=(0, 10), density=True)
 
-    lbp2 = local_binary_pattern(roi_gray, P=16, R=2, method="uniform")
+    lbp2 = local_binary_pattern(roi_128_gray, P=16, R=2, method="uniform")
     hist_lbp2, _ = np.histogram(lbp2.ravel(), bins=np.arange(0, 19), range=(0, 18), density=True)
 
     texture_feats = np.concatenate([
@@ -480,9 +535,10 @@ def extract_improved_features(img_bgr: np.ndarray) -> np.ndarray:
         hist_lbp2.astype(np.float32),
     ])
 
-    # --- 4. HOG trên Fixed-Scale ROI 64x64 (324) ---
+    # --- 4. Gradient Định hướng HOG trên Fixed-Scale ROI 64x64 (324 chiều) ---
+    roi_64_gray = cv2.resize(roi_128_gray, (64, 64), interpolation=cv2.INTER_AREA)
     hog_feats = hog(
-        roi_gray,
+        roi_64_gray,
         orientations=9,
         pixels_per_cell=(16, 16),
         cells_per_block=(2, 2),
@@ -490,15 +546,11 @@ def extract_improved_features(img_bgr: np.ndarray) -> np.ndarray:
         feature_vector=True,
     ).astype(np.float32)
 
-    return np.concatenate([morph_feats, color_feats, texture_feats, hog_feats])
+    return np.concatenate([morph_feats, color_hema_feats, texture_feats, hog_feats])
 
 
 def generate_section_1_4_figures(project_root: Path):
-    """
-    Xuất hình minh họa 300 DPI cho Mục 1.4:
-    So sánh trực quan Pipeline gốc (Adaptive ROI bị méo tỉ lệ & dính viền đen)
-    với Pipeline Cải tiến (Khử viền đen + Fixed-Scale ROI 160x160 + Song vùng Nhân/Bào tương).
-    """
+    """Xuất hình minh họa 300 DPI đối chiếu Pipeline Gốc vs Pipeline Cải tiến Mục 1.4."""
     from src.image_pipeline import run_full_pipeline_for_demo
 
     df_train = resolve_split_dataframe(project_root, "train.csv")
@@ -514,13 +566,12 @@ def generate_section_1_4_figures(project_root: Path):
     col_titles = [
         "1. Ảnh gốc (Có viền đen xoay)",
         "2. Tiền xử lý Cải tiến\n(Khử viền + Bilateral + CLAHE)",
-        "3. Song vùng Nhân (Xanh)\n& Vành Bào tương (Đỏ)",
+        "3. Song vùng Nhân (Xanh)\n& Bào tương Nội vi (Đỏ)",
         "4. ROI Gốc (Adaptive)\n[Méo tỉ lệ / Dính viền]",
         "5. ROI Cải tiến (160×160)\n[Bảo toàn tỉ lệ & Sạch viền]",
     ]
 
     for row_idx, cls in enumerate(WBC_CLASSES):
-        # Chọn mẫu có viền đen xoay rõ để minh họa trực quan
         fpath = df_train[df_train["label"] == cls]["local_filepath"].iloc[1]
         img_bgr = imread_unicode(fpath)
 
@@ -529,14 +580,13 @@ def generate_section_1_4_figures(project_root: Path):
         seg = segment_wbc_dual_zone(enhanced, border_mask=border_mask)
         roi_fixed, _ = extract_fixed_scale_roi_v2(enhanced, seg["centroid"], crop_size=160)
 
-        # Tạo ảnh overlay Song vùng: Nhân = Xanh lá, Vành bào tương = Đỏ cam
         dual_vis = enhanced.copy()
         nuc_overlay = np.zeros_like(dual_vis)
         nuc_overlay[seg["nucleus_mask"] > 0] = (0, 220, 0)
         cyto_overlay = np.zeros_like(dual_vis)
-        cyto_overlay[seg["cytoplasm_ring"] > 0] = (0, 80, 255)
+        cyto_overlay[seg["cytoplasm_inner"] > 0] = (0, 80, 255)
         dual_vis = cv2.addWeighted(dual_vis, 0.72, nuc_overlay, 0.28, 0)
-        dual_vis = cv2.addWeighted(dual_vis, 1.0, cyto_overlay, 0.30, 0)
+        dual_vis = cv2.addWeighted(dual_vis, 1.0, cyto_overlay, 0.34, 0)
 
         row_imgs = [
             cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB),
@@ -558,7 +608,7 @@ def generate_section_1_4_figures(project_root: Path):
 
     plt.tight_layout()
     out_path = fig_dir / "improvement_1_4_visual_comparison.png"
-    plt.savefig(out_path, dpi=300)
+    plt.savefig(out_path, dpi=300, bbox_inches="tight")
     plt.close()
     print(f"Da xuat hinh minh hoa Muc 1.4 tai: {out_path}")
 
