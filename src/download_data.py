@@ -1,18 +1,26 @@
 import os
 import shutil
+import subprocess
 from pathlib import Path
 import kagglehub
 
 
 def link_dir(src: Path, dst: Path):
     dst.parent.mkdir(parents=True, exist_ok=True)
-    if dst.exists() or dst.is_symlink():
-        if dst.is_symlink():
-            dst.unlink()
+    if os.path.isjunction(dst) or dst.is_symlink():
+        dst.unlink()
+    elif dst.exists():
+        shutil.rmtree(dst)
+    try:
+        os.symlink(src, dst, target_is_directory=True)
+        print(f"Da lien ket: {dst} -> {src}")
+    except OSError:
+        if os.name == "nt":
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(dst), str(src)], check=True)
+            print(f"Da tao junction: {dst} -> {src}")
         else:
-            shutil.rmtree(dst)
-    os.symlink(src, dst)
-    print(f"Da lien ket: {dst} -> {src}")
+            shutil.copytree(src, dst)
+            print(f"Da sao chep: {src} -> {dst}")
 
 
 def main():
