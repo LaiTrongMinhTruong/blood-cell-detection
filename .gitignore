@@ -21,9 +21,7 @@ data/processed/bccd_yolo/
 data/processed/*.npz
 outputs/cache/
 
-# Large Model Weights & Colab raw extracts (GitHub limit 100MB/file)
-models/*.pth
-models/*.pt
+# Colab raw extracts & archives (nhom dong bo truc tiep models/*.pth va models/*.pt len Git)
 models/*.pkl
 models/colab_wbc_results/
 models/colab_yolo_results/

@@ -299,55 +299,31 @@ def run_full_pipeline_for_demo(img_bgr: np.ndarray):
 
 
 def generate_report_figures():
-    """Tao 2 hinh minh hoa 300 DPI cho Chuong 4 Bao cao."""
+    """Tao hinh minh hoa 6 buoc Pipeline (300 DPI) cho Chuong 4 Bao cao (chuan Centered Crop 224x224)."""
     project_root = Path(__file__).resolve().parent.parent
-    df_train = pd.read_csv(project_root / "data" / "processed" / "train.csv")
-    fig_dir = project_root / "outputs" / "figures"
+    raw_train_dir = project_root / "data" / "raw" / "blood-cells" / "TRAIN"
+    fig_dir = project_root / "outputs" / "figures" / "02_preprocessing"
     fig_dir.mkdir(parents=True, exist_ok=True)
 
     classes = ["EOSINOPHIL", "LYMPHOCYTE", "MONOCYTE", "NEUTROPHIL"]
 
-    # --- HINH 1: So sanh cac bo loc khu nhieu & CLAHE (Muc 1.2 Barem) ---
-    sample_path = df_train[df_train["label"] == "EOSINOPHIL"]["filepath"].iloc[0]
-    img_bgr = cv2.imread(sample_path)
-    img_gauss = denoise_image(img_bgr, "gaussian")
-    img_med = denoise_image(img_bgr, "median")
-    img_bilat = denoise_image(img_bgr, "bilateral")
-    img_clahe = apply_clahe_lab(img_bilat)
-
-    fig, axes = plt.subplots(1, 5, figsize=(17, 3.8))
-    fig.suptitle("So sánh các kỹ thuật Tiền xử lý (Khử nhiễu & Cân bằng tương phản cục bộ CLAHE trên kênh L)", fontsize=13, fontweight="bold")
-    comp_items = [
-        (img_bgr, "1. Ảnh gốc"),
-        (img_gauss, "2. Gaussian Blur (5x5)"),
-        (img_med, "3. Median Filter (5x5)"),
-        (img_bilat, "4. Bilateral Filter\n(Giữ sắc biên)"),
-        (img_clahe, "5. Bilateral + CLAHE\n(Kênh L - Đề xuất)"),
-    ]
-    for ax, (im, title) in zip(axes, comp_items):
-        ax.imshow(cv2.cvtColor(im, cv2.COLOR_BGR2RGB))
-        ax.set_title(title, fontsize=10.5, fontweight="bold")
-        ax.axis("off")
-    plt.tight_layout()
-    plt.savefig(fig_dir / "preprocessing_filter_comparison.png", dpi=300)
-    plt.close()
-
-    # --- HINH 2: Truc quan hoa toan bo 6 buoc Pipeline tren 4 dong Bach cau that ---
+    # --- Truc quan hoa toan bo 6 buoc Pipeline tren 4 dong Bach cau that (Centered Crop 224x224) ---
     fig, axes = plt.subplots(4, 6, figsize=(18, 11.5))
-    fig.suptitle("Minh họa từng bước Pipeline Xử lý ảnh truyền thống trên 4 dòng Bạch cầu thật", fontsize=14.5, fontweight="bold")
+    fig.suptitle("Minh họa 6 bước Pipeline Xử lý ảnh & Centered Context Crop (224×224) trên 4 dòng Bạch cầu thật", fontsize=14, fontweight="bold")
     col_titles = [
-        "1. Ảnh gốc (RGB)",
-        "2. Tiền xử lý\n(Bilateral + CLAHE)",
+        "1. Ảnh gốc (320×240)",
+        "2. Tiền xử lý tìm tâm\n(Bilateral + CLAHE)",
         "3. Bản đồ Nhân tím\n(Hybrid HSV + LAB)",
         "4. Otsu + Morphology\n(Open → Close)",
-        "5. Watershed + Contour\n& Khung ROI",
-        "6. Vùng ROI cắt gọn\n(Đầu vào AI)",
+        "5. Watershed + Contour\n& Khung 224×224",
+        "6. Centered Crop 224×224\n(Light CLAHE – Đầu vào CNN)",
     ]
 
     for row_idx, cls in enumerate(classes):
-        fpath = df_train[df_train["label"] == cls]["filepath"].iloc[1]
-        im_bgr = cv2.imread(fpath)
+        fpath = sorted((raw_train_dir / cls).glob("*.*"))[1]
+        im_bgr = cv2.imread(str(fpath))
         res = run_full_pipeline_for_demo(im_bgr)
+        roi_224 = extract_fixed_scale_roi(im_bgr, crop_size=224, clip_limit=1.5)
         feats = extract_classical_features(im_bgr)
 
         row_imgs = [
@@ -356,14 +332,14 @@ def generate_report_figures():
             (res["s_channel"], "gray"),
             (res["mask_clean"], "gray"),
             (cv2.cvtColor(res["overlay_bgr"], cv2.COLOR_BGR2RGB), None),
-            (cv2.cvtColor(res["roi_bgr"], cv2.COLOR_BGR2RGB), None),
+            (cv2.cvtColor(roi_224, cv2.COLOR_BGR2RGB), None),
         ]
 
         for col_idx, (im, cmap) in enumerate(row_imgs):
             ax = axes[row_idx, col_idx]
             ax.imshow(im, cmap=cmap)
             if row_idx == 0:
-                ax.set_title(col_titles[col_idx], fontsize=10.5, fontweight="bold")
+                ax.set_title(col_titles[col_idx], fontsize=10.2, fontweight="bold")
             if col_idx == 0:
                 ax.set_ylabel(cls, fontsize=11, fontweight="bold")
             ax.set_xticks([])
@@ -372,13 +348,13 @@ def generate_report_figures():
         print(
             f"[{cls:10s}] Otsu T*={res['otsu_thresh']:5.1f} | "
             f"Area={feats[0]:7.1f} | Circ={feats[2]:.3f} | Solid={feats[3]:.3f} | "
-            f"Lobes={int(feats[4])} | FeatureVec={feats.shape[0]} chieu"
+            f"Crop224={roi_224.shape}"
         )
 
     plt.tight_layout()
     plt.savefig(fig_dir / "pipeline_steps_4_classes.png", dpi=300)
     plt.close()
-    print(f"\nDa luu 2 hinh minh hoa Pipeline tai: {fig_dir}")
+    print(f"\nDa cap nhat hinh Pipeline 224x224 tai: {fig_dir / 'pipeline_steps_4_classes.png'}")
 
 
 if __name__ == "__main__":
