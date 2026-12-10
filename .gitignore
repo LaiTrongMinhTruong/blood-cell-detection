@@ -15,10 +15,11 @@ Thumbs.db
 *.swo
 .vscode/
 
-# Large Datasets (tai lai nhanh bang src/download_data.py & src/eda.py)
+# Large Datasets & Cached Preprocessed Images (tai lai/tao lai tu code)
 data/raw/
 data/processed/bccd_yolo/
 data/processed/*.npz
+outputs/cache/
 
 # Large Model Weights & Colab raw extracts (GitHub limit 100MB/file)
 models/*.pth

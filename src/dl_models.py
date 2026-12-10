@@ -69,8 +69,7 @@ def preprocess_for_dl(img_bgr: np.ndarray, mode: str = "raw") -> np.ndarray:
         roi_info = extract_roi_and_contours(enhanced, seg["mask_clean"], pad_ratio=0.45)
         return roi_info["roi_bgr"]
     if mode == "fixed_scale_roi":
-        denoised = denoise_image(img_bgr, method="bilateral")
-        return extract_fixed_scale_roi(denoised, crop_size=160, clip_limit=1.8)
+        return extract_fixed_scale_roi(img_bgr, crop_size=224, clip_limit=1.5)
     raise ValueError(f"Che do khong hop le: {mode}")
 
 

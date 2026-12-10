@@ -234,27 +234,42 @@ def extract_classical_features(img_bgr: np.ndarray, use_clahe: bool = True) -> n
     return np.concatenate([shape_feats, color_feats, glcm_feats, hog_feats])
 
 
-def extract_fixed_scale_roi(img_bgr: np.ndarray, crop_size: int = 160, clip_limit: float = 1.8) -> np.ndarray:
+def extract_fixed_scale_roi(img_bgr: np.ndarray, crop_size: int = 224, clip_limit: float = 1.5) -> np.ndarray:
     """
-    Cai tien Phuong an A (Fixed-Scale Centered ROI):
-    Dung Hybrid HSV+LAB + Otsu + Morphology tim tam nhan bach cau (cx, cy),
-    sau do cat o vuong CO DINH (160x160) de bao toan 100% ti le kich thuoc voi hong cau xung quanh!
+    Cải tiến Centered Context Crop (224x224) + Light CLAHE (clip=1.5):
+      - Nhánh tìm tâm: Bilateral + Hybrid HSV+LAB + Otsu + Morphology + Gom thùy nhân Neutrophil (<=75px).
+      - Nhánh ảnh màu CNN: KHÔNG chạy Bilateral trên ảnh màu đầu ra để bảo toàn vi hạt bào tương 2-3px,
+        cắt ô vuông 224x224 khớp 1:1 đầu vào ResNet50/MobileNetV2 (không phóng to gây mờ, giữ trọn Hồng cầu tham chiếu).
     """
-    enhanced = apply_clahe_lab(img_bgr, clip_limit=clip_limit)
-    seg = segment_wbc_nucleus(enhanced)
-    h, w = enhanced.shape[:2]
+    denoised = denoise_image(img_bgr, method="bilateral")
+    enh_seg = apply_clahe_lab(denoised, clip_limit=2.0)
+    seg = segment_wbc_nucleus(enh_seg)
+    h, w = img_bgr.shape[:2]
     contours, _ = cv2.findContours(seg["mask_clean"], cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     valid_cnts = [c for c in contours if cv2.contourArea(c) >= 180]
     if valid_cnts:
         largest = max(valid_cnts, key=cv2.contourArea)
         x, y, bw, bh = cv2.boundingRect(largest)
+        cx0, cy0 = x + bw / 2.0, y + bh / 2.0
+        near_cnts = [largest]
+        for c in valid_cnts:
+            if c is largest:
+                continue
+            x2, y2, bw2, bh2 = cv2.boundingRect(c)
+            if np.hypot(cx0 - (x2 + bw2 / 2.0), cy0 - (y2 + bh2 / 2.0)) <= 75:
+                near_cnts.append(c)
+        x, y, bw, bh = cv2.boundingRect(np.vstack(near_cnts))
         cx, cy = x + bw // 2, y + bh // 2
     else:
         cx, cy = w // 2, h // 2
-    half = crop_size // 2
-    x1 = max(0, min(w - crop_size, cx - half))
-    y1 = max(0, min(h - crop_size, cy - half))
-    return enhanced[y1:y1 + crop_size, x1:x1 + crop_size]
+
+    # Ảnh màu đầu ra cho CNN: chỉ Light CLAHE trực tiếp từ ảnh gốc (KHÔNG Bilateral)
+    enhanced_cnn = apply_clahe_lab(img_bgr, clip_limit=clip_limit)
+    crop_s = min(crop_size, h, w)
+    half = crop_s // 2
+    x1 = max(0, min(w - crop_s, cx - half))
+    y1 = max(0, min(h - crop_s, cy - half))
+    return enhanced_cnn[y1:y1 + crop_s, x1:x1 + crop_s]
 
 
 def run_full_pipeline_for_demo(img_bgr: np.ndarray):
