@@ -1,0 +1,40 @@
+{
+  "SVM_Raw": {
+    "accuracy": 0.4049,
+    "precision_macro": 0.4926,
+    "recall_macro": 0.4047,
+    "f1_macro": 0.4119,
+    "inference_ms_per_sample": 2.3318,
+    "throughput_samples_per_sec": 428.8,
+    "best_val_acc": 0.8106,
+    "best_C": 10.0
+  },
+  "RF_Raw": {
+    "accuracy": 0.4053,
+    "precision_macro": 0.489,
+    "recall_macro": 0.4051,
+    "f1_macro": 0.4129,
+    "inference_ms_per_sample": 0.0312,
+    "throughput_samples_per_sec": 32097.9,
+    "best_val_acc": 0.83
+  },
+  "SVM_Preprocessed": {
+    "accuracy": 0.6888,
+    "precision_macro": 0.7247,
+    "recall_macro": 0.6886,
+    "f1_macro": 0.6899,
+    "inference_ms_per_sample": 1.7199,
+    "throughput_samples_per_sec": 581.4,
+    "best_val_acc": 0.9478,
+    "best_C": 10.0
+  },
+  "RF_Preprocessed": {
+    "accuracy": 0.6819,
+    "precision_macro": 0.7301,
+    "recall_macro": 0.6818,
+    "f1_macro": 0.6864,
+    "inference_ms_per_sample": 0.0286,
+    "throughput_samples_per_sec": 34917.0,
+    "best_val_acc": 0.9364
+  }
+}
