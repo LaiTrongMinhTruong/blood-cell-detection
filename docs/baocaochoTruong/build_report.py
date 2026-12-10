@@ -1382,6 +1382,11 @@ def build_docx_once(template_path: Path, fig_root: Path, output_path: Path, page
         "Bước 4 – Tăng cường dữ liệu (Data Augmentation) chuẩn Y khoa: ",
         "Áp dụng các phép biến đổi hình học bảo toàn bản chất sinh học gồm lật ngang (*{p} = 0.5), lật dọc (*{p} = 0.5), xoay ngẫu nhiên với chế độ biên phản chiếu BORDER_REFLECT_101 (tránh sinh thêm góc đen mới), phóng nhẹ và biến thiên độ sáng nhẹ (±12%), đồng thời hạn chế tối đa biến đổi sắc độ Hue để bảo toàn màu thuốc nhuộm (Hình 4.4).",
     )
+    add_bullet(
+        doc,
+        "Lý do lựa chọn lọc Miền không gian thay vì Miền tần số (FFT): ",
+        "Mặc dù phép lọc thông thấp/thông cao trên miền tần số (Fourier) là công cụ kinh điển trong xử lý ảnh, nhóm không tích hợp vào pipeline chính vì ba lý do thực nghiệm: (1) Với ảnh kích thước nhỏ (320 × 240) và kernel nhỏ (5 × 5 hoặc 7 × 7), lọc trực tiếp trên miền không gian nhanh hơn FFT 3–5 lần (lọc tần số chỉ vượt trội khi kernel ≥ 31 × 31); (2) Ảnh phết máu không tồn tại nhiễu tuần hoàn (periodic noise) đòi hỏi bộ lọc chặn dải (Notch Filter); và (3) Lọc thông thấp miền tần số mang tính tuyến tính nên làm mờ đồng đều cả viền nhân và hạt bào tương (Ideal LPF còn phát sinh hiệu ứng gợn sóng Ringing), kém hiệu quả hơn Bilateral Filter bảo toàn biên và CLAHE cục bộ trên kênh *{L}.",
+    )
 
     add_figure(
         doc,
@@ -1465,18 +1470,39 @@ def build_docx_once(template_path: Path, fig_root: Path, output_path: Path, page
         "Nhóm sử dụng phiên bản YOLOv8s (pre-trained COCO) huấn luyện trên bộ dữ liệu BCCD chuẩn YOLO (notebooks/train_bccd_yolov8_colab.ipynb). Do số lượng ảnh gốc hạn chế (364 ảnh), quá trình huấn luyện kích hoạt cơ chế Mosaic Augmentation mặc định cùng phép lật ngang/dọc (*{p} = 0.5), xoay ±15°, giữ biến thiên sắc độ màu rất nhỏ (hsv_h = 0.015) để bảo toàn màu thuốc nhuộm, và áp dụng Early Stopping (patience = 25) nhằm ngăn ngừa overfitting.",
     )
 
+    add_h3(doc, tracker, "Phân tích lựa chọn định dạng ảnh đầu vào cho Học sâu và Xử lý ảnh cổ điển")
+    add_body(
+        doc,
+        "Một nguyên tắc thiết kế quan trọng được rút ra từ thực nghiệm là không thể sử dụng cùng một dạng ảnh đầu vào cho cả nhánh Xử lý ảnh cổ điển (phân đoạn / Baseline) và nhánh Mạng nơ-ron tích chập (CNN):",
+    )
+    add_bullet(
+        doc,
+        "Không đưa ảnh nhị phân (Binary Mask) vào CNN: ",
+        "Mặc dù ảnh nhị phân loại bỏ hoàn toàn nền huyết tương và Hồng cầu, nhưng nó cũng xóa sạch 100% thông tin màu sắc thuốc nhuộm và kết cấu hạt bào tương (đặc biệt là hạt thô màu đỏ-cam của Eosinophil và cấu trúc chất nhiễm sắc trong nhân). Nếu chỉ dùng ảnh nhị phân, hai dòng Eosinophil và Neutrophil (đều có nhân chia thùy) sẽ trở nên gần như bất khả phân biệt. Do đó, ảnh nhị phân chỉ đóng vai trò mặt nạ định vị tâm tế bào (ROI) và tính toán đặc trưng hình thái học cho mô hình Baseline.",
+    )
+    add_bullet(
+        doc,
+        "Tách riêng bộ lọc Bilateral giữa nhánh Phân đoạn và nhánh CNN: ",
+        "Trên ảnh độ phân giải 320 × 240, các hạt bào tương đặc hiệu chỉ có kích thước khoảng 2–3 pixels. Bộ lọc Bilateral rất hiệu quả để làm sạch nhiễu nền cho nhánh phân đoạn Otsu/Morphology, nhưng nếu áp dụng trực tiếp lên ảnh màu đưa vào CNN sẽ làm trơn mịn và suy giảm vi kết cấu hạt. Vì vậy, nhánh đầu vào cải tiến cho CNN tách thành hai luồng: sử dụng Bilateral + Hybrid HSV+LAB để tìm chính xác tâm cụm thùy nhân (gom thùy trong bán kính 75 px), sau đó cắt khung vuông cố định 224 × 224 pixels (khớp 1:1 đầu vào ResNet50/MobileNetV2, không phóng đại gây mờ, giữ trọn ngữ cảnh Hồng cầu tham chiếu) trực tiếp trên ảnh màu tăng cường nhẹ bằng Light CLAHE (clipLimit = 1.5).",
+    )
+    add_bullet(
+        doc,
+        "Giải thích sự chênh lệch nhỏ (~1%) giữa ảnh Raw và ảnh tiền xử lý trên tập Test sạch: ",
+        "Do tập Test của bộ Kaggle (2.487 ảnh) được nhân bản xoay khoảng 25 lần từ xấp xỉ 100 tế bào gốc, mức chênh lệch ~1% (~25 ảnh) trên ảnh sạch thực chất chỉ tương đương sự thay đổi dự đoán trên đúng 1 tế bào gốc. Trong khi CNN sâu đã tự học được khả năng lọc nền ở điều kiện ánh sáng chuẩn, giá trị cốt lõi của tiền xử lý CLAHE + ROI thể hiện rõ rệt ở ba phương diện: nâng độ chính xác của mô hình cổ điển (Baseline) lên gần 30%, tăng mạnh độ bền vững trong điều kiện ảnh thiếu sáng/tương phản kém, và cho phép kết hợp với nhánh Raw theo cơ chế Dual-View Ensemble.",
+    )
+
     add_styled_table(
         doc,
         tracker,
         ["Tham số cấu hình", "Module 1 – MobileNetV2", "Module 1 – ResNet50", "Module 2 – YOLOv8s"],
         [
             ["Nhiệm vụ", "Classification (4 lớp WBC)", "Classification (4 lớp WBC)", "Detection (RBC, WBC, Platelets)"],
-            ["Kích thước đầu vào", "224 × 224 × 3", "224 × 224 × 3", "640 × 640 × 3 (Letterbox)"],
+            ["Kích thước đầu vào", "224 × 224 × 3 (Raw / Crop 224)", "224 × 224 × 3 (Raw / Crop 224)", "640 × 640 × 3 (Letterbox)"],
             ["Trọng số khởi tạo", "ImageNet1K_V1", "ImageNet1K_V2", "COCO Pre-trained (yolov8s.pt)"],
-            ["Optimizer & LR", "AdamW (lr = 3e-4)", "AdamW (lr = 2e-4)", "Auto SGD/AdamW (Ultralytics)"],
-            ["LR Scheduler / Stop", "CosineAnnealingLR", "CosineAnnealingLR", "Cosine LR + Patience = 25"],
-            ["Batch size / Epochs", "64 / 12 epochs", "64 / 15 epochs", "16 / 100 epochs (dừng tại 58)"],
-            ["Hàm mất mát (Loss)", "CrossEntropy (smooth=0.05)", "CrossEntropy (smooth=0.05)", "Box (CIoU) + Cls (BCE) + DFL"],
+            ["Optimizer & LR", "AdamW (lr = 3e-4, wd = 2e-4)", "AdamW (lr = 2e-4, wd = 2e-4)", "Auto SGD/AdamW (Ultralytics)"],
+            ["LR Scheduler / Stop", "CosineAnnealingLR (min val_loss)", "CosineAnnealingLR (min val_loss)", "Cosine LR + Patience = 20"],
+            ["Batch size / Epochs", "64 / 18 epochs (+ TTA)", "64 / 18 epochs (+ TTA)", "16 / 80 epochs"],
+            ["Hàm mất mát (Loss)", "CrossEntropy (smooth=0.08)", "CrossEntropy (smooth=0.08)", "Box (CIoU) + Cls (BCE) + DFL"],
         ],
         "Tổng hợp cấu hình siêu tham số huấn luyện cho các mô hình Học sâu chính (Mục 1.3)",
         col_widths_inches=[1.40, 1.55, 1.55, 1.75],

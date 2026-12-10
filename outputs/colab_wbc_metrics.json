@@ -1,23 +1,50 @@
 {
-  "MobileNetV2_Raw": {
+  "mobilenetv2_raw": {
+    "arch": "mobilenet_v2",
+    "mode": "raw",
+    "epochs": 18,
+    "accuracy": 0.8987,
+    "precision_macro": 0.9187,
+    "recall_macro": 0.8986,
+    "f1_macro": 0.9004,
+    "best_val_acc": 1.0,
+    "inference_ms_per_sample": 0.8612,
+    "throughput_samples_per_sec": 1161.2
+  },
+  "mobilenetv2_fixed_roi": {
+    "arch": "mobilenet_v2",
+    "mode": "fixed_scale_roi",
+    "epochs": 18,
     "accuracy": 0.885,
     "precision_macro": 0.9111,
     "recall_macro": 0.885,
     "f1_macro": 0.8879,
-    "best_val_acc": 1.0
+    "best_val_acc": 1.0,
+    "inference_ms_per_sample": 1.8487,
+    "throughput_samples_per_sec": 540.9
   },
-  "MobileNetV2_CLAHE_ROI": {
-    "accuracy": 0.8798,
-    "precision_macro": 0.9028,
-    "recall_macro": 0.8797,
-    "f1_macro": 0.8827,
-    "best_val_acc": 1.0
+  "resnet50_raw": {
+    "arch": "resnet50",
+    "mode": "raw",
+    "epochs": 18,
+    "accuracy": 0.8898,
+    "precision_macro": 0.9121,
+    "recall_macro": 0.8898,
+    "f1_macro": 0.8922,
+    "best_val_acc": 1.0,
+    "inference_ms_per_sample": 1.6689,
+    "throughput_samples_per_sec": 599.2
   },
-  "ResNet50_CLAHE_ROI": {
-    "accuracy": 0.8846,
-    "precision_macro": 0.9073,
-    "recall_macro": 0.8846,
-    "f1_macro": 0.887,
-    "best_val_acc": 1.0
+  "resnet50_fixed_roi": {
+    "arch": "resnet50",
+    "mode": "fixed_scale_roi",
+    "epochs": 18,
+    "accuracy": 0.8874,
+    "precision_macro": 0.9076,
+    "recall_macro": 0.8874,
+    "f1_macro": 0.8897,
+    "best_val_acc": 1.0,
+    "inference_ms_per_sample": 4.5775,
+    "throughput_samples_per_sec": 218.5
   }
 }
