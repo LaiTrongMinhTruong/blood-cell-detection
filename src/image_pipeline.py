@@ -234,7 +234,12 @@ def extract_classical_features(img_bgr: np.ndarray, use_clahe: bool = True) -> n
     return np.concatenate([shape_feats, color_feats, glcm_feats, hog_feats])
 
 
-def extract_fixed_scale_roi(img_bgr: np.ndarray, crop_size: int = 224, clip_limit: float = 1.5) -> np.ndarray:
+def extract_fixed_scale_roi(
+    img_bgr: np.ndarray,
+    crop_size: int = 224,
+    clip_limit: float = 1.5,
+    return_bbox: bool = False,
+):
     """
     Cải tiến Centered Context Crop (224x224) + Light CLAHE (clip=1.5):
       - Nhánh tìm tâm: Bilateral + Hybrid HSV+LAB + Otsu + Morphology + Gom thùy nhân Neutrophil (<=75px).
@@ -269,7 +274,10 @@ def extract_fixed_scale_roi(img_bgr: np.ndarray, crop_size: int = 224, clip_limi
     half = crop_s // 2
     x1 = max(0, min(w - crop_s, cx - half))
     y1 = max(0, min(h - crop_s, cy - half))
-    return enhanced_cnn[y1:y1 + crop_s, x1:x1 + crop_s]
+    roi_crop = enhanced_cnn[y1:y1 + crop_s, x1:x1 + crop_s]
+    if return_bbox:
+        return roi_crop, (x1, y1, x1 + crop_s, y1 + crop_s)
+    return roi_crop
 
 
 def run_full_pipeline_for_demo(img_bgr: np.ndarray):
@@ -323,15 +331,22 @@ def generate_report_figures():
         fpath = sorted((raw_train_dir / cls).glob("*.*"))[1]
         im_bgr = cv2.imread(str(fpath))
         res = run_full_pipeline_for_demo(im_bgr)
-        roi_224 = extract_fixed_scale_roi(im_bgr, crop_size=224, clip_limit=1.5)
+        roi_224, (x1, y1, x2, y2) = extract_fixed_scale_roi(im_bgr, crop_size=224, clip_limit=1.5, return_bbox=True)
         feats = extract_classical_features(im_bgr)
+
+        # Vẽ chính xác contour nhân (xanh lá) + khung cắt 224x224 (tím) khớp 100% với cột 6!
+        overlay_224 = res["clahe_bgr"].copy()
+        cnts, _ = cv2.findContours(res["mask_clean"], cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        valid_cnts = [c for c in cnts if cv2.contourArea(c) >= 180]
+        cv2.drawContours(overlay_224, valid_cnts, -1, (0, 255, 0), 2)
+        cv2.rectangle(overlay_224, (x1, y1), (x2 - 1, y2 - 1), (255, 0, 255), 3)
 
         row_imgs = [
             (cv2.cvtColor(res["original_bgr"], cv2.COLOR_BGR2RGB), None),
             (cv2.cvtColor(res["clahe_bgr"], cv2.COLOR_BGR2RGB), None),
             (res["s_channel"], "gray"),
             (res["mask_clean"], "gray"),
-            (cv2.cvtColor(res["overlay_bgr"], cv2.COLOR_BGR2RGB), None),
+            (cv2.cvtColor(overlay_224, cv2.COLOR_BGR2RGB), None),
             (cv2.cvtColor(roi_224, cv2.COLOR_BGR2RGB), None),
         ]
 
