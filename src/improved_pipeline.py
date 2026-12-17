@@ -1,6 +1,6 @@
 """
 Mục 1.4: Module Đề xuất & Triển khai Cải tiến Pipeline Xử lý ảnh số (Improved DIP Pipeline v2)
-Dự án: Nhận diện và Phát hiện Tế bào máu (Blood Cell Detection)
+Dự án: Phân loại 4 dòng Bạch cầu (WBC Classification)
 
 Các cải tiến chuyên sâu so với phương pháp gốc (src/image_pipeline.py):
   1. Khử viền đen tam giác do xoay ảnh (Border-Artifact Detection & Plasma Percentile-75 Fill):

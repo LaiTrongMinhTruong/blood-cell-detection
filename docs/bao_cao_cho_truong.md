@@ -23,45 +23,28 @@
      - *Neutrophil*: Nhân chia 3–5 thùy nối nhau bằng sợi mảnh.
      - *Eosinophil*: Nhân thường chia 2 thùy, bào tương chứa dày đặc hạt thô màu đỏ-cam.
 
-2. **Đặc điểm kỹ thuật ảnh đầu vào trong 2 bộ dữ liệu**:
+2. **Đặc điểm kỹ thuật ảnh đầu vào**:
 
-   - **Module 1 (Classification – Kaggle** `blood-cells`**)**: `12,444` ảnh, kích thước đồng nhất `320 × 240` pixels, 3 kênh màu RGB (OpenCV đọc thành **BGR**), định dạng `.jpeg`.
-   - **Module 2 (Detection – GitHub** `BCCD_Dataset`**)**: `364` ảnh, kích thước `640 × 480` pixels, 3 kênh màu RGB, định dạng `.jpg`, kèm nhãn tọa độ Pascal VOC (`.xml`).
+   - **Kaggle** `blood-cells` **(phân loại 4 dòng Bạch cầu)**: `12,444` ảnh, kích thước đồng nhất `320 × 240` pixels, 3 kênh màu RGB (OpenCV đọc thành **BGR**), định dạng `.jpeg`.
 
 3. **Các thách thức / điều kiện chụp gây khó khăn**:
 
    - **Chiếu sáng không đồng đều (Vignetting)**: Tâm kính hiển vi thường sáng hơn 4 góc, độ đậm thuốc nhuộm giữa các tiêu bản khác nhau $\rightarrow$ không thể phân ngưỡng cố định trên không gian RGB.
    - **4 góc tam giác đen xoay (Black Rotation Borders)**: Do tập ảnh Kaggle đã qua bước xoay nhẹ sẵn để tăng cường dữ liệu, 4 góc ảnh có mảng đen tuyền `(0, 0, 0)`. Nếu không xử lý sẽ kéo lệch biểu đồ Histogram và tạo viền giả khi phân đoạn.
-   - **Tế bào dính/chồng lấp (Touching/Overlapping Cells)** & **Mất cân bằng lớp sinh lý** (`RBC` 85% vs `WBC` 7.6% vs `Platelets` 7.4%).
+   - **Tế bào dính/chồng lấp (Touching/Overlapping Cells)** & **nhiễu nền từ hồng cầu/tiểu cầu xung quanh** dễ gây lệch đặc trưng nếu không phân đoạn sạch.
 
-### 1.2. Sơ đồ Pipeline tổng thể hệ thống (2 Module – Dual-Mode)
+### 1.2. Sơ đồ Pipeline tổng thể hệ thống (Phân loại 4 dòng Bạch cầu)
 
 Ảnh sơ đồ 300 DPI dùng để chèn trực tiếp vào Báo cáo Word/LaTeX nằm tại: `outputs/figures/02_preprocessing/overall_pipeline_architecture.png` (tạo từ `src/draw_pipeline.py`).
 
 ```mermaid
 flowchart LR
-    IN["1. Ảnh đầu vào<br/>Kính hiển vi (RGB)<br/>Mod1: 320x240 | Mod2: 640x480"]
-
-    subgraph M1 ["MODULE 1: PHÂN LOẠI 4 DÒNG BẠCH CẦU (Classification)"]
-        direction LR
-        P1["2. Tiền xử lý (1.2)<br/>Bilateral Filter<br/>LAB -> CLAHE kênh L<br/>Data Augmentation"]
-        S1["3. Phân đoạn & Đặc trưng (1.3)<br/>Hybrid HSV+LAB Purple Mask<br/>Otsu -> Open/Close -> Watershed<br/>Contours, ROI, Shape/GLCM/HOG"]
-        C1["4. Nhận dạng (1.3)<br/>MobileNetV2 / ResNet50<br/>(Transfer Learning)"]
-        O1["5. Đầu ra WBC<br/>Eosinophil / Lymphocyte<br/>Monocyte / Neutrophil<br/>+ Xác suất (%)"]
-        P1 --> S1 --> C1 --> O1
-    end
-
-    subgraph M2 ["MODULE 2: PHÁT HIỆN & ĐẾM RBC / WBC / PLATELETS (Detection)"]
-        direction LR
-        P2["2. Chuẩn hóa (2.1)<br/>Pascal VOC (.xml) -> YOLO (.txt)<br/>Train/Val/Test (70/15/15)<br/>Letterbox 640x640"]
-        A2["3. Tăng cường (1.2)<br/>Mosaic, Flip, Rotate ±15°<br/>Giữ màu (hsv_h=0.015)"]
-        D2["4. Phát hiện (1.3)<br/>YOLOv8s (Pre-trained COCO)<br/>mAP@0.5 = 94.46%"]
-        O2["5. Đầu ra Đếm<br/>Bounding Boxes +<br/>Đếm RBC, WBC, Platelets"]
-        P2 --> A2 --> D2 --> O2
-    end
-
-    IN --> P1
-    IN --> P2
+    IN["1. Ảnh đầu vào<br/>Kính hiển vi (RGB)<br/>320x240 – 12,444 ảnh"]
+    P1["2. Tiền xử lý (1.2)<br/>Border-Artifact Clean<br/>Bilateral Filter + CLAHE (L)<br/>Data Augmentation"]
+    S1["3. Phân đoạn & Đặc trưng (1.3–1.4)<br/>Hybrid HSV+LAB Purple Mask<br/>Otsu -> Open/Close -> Watershed<br/>Dual-Zone ROI & 418 Đặc trưng"]
+    C1["4. Phân loại (1.3–1.4)<br/>Baseline (SVM/RF)<br/>MobileNetV2 / ResNet50<br/>Improved HistGB (93.81%)"]
+    O1["5. Đầu ra WBC<br/>Eosinophil / Lymphocyte<br/>Monocyte / Neutrophil<br/>+ Xác suất (%)"]
+    IN --> P1 --> S1 --> C1 --> O1
 ```
 
 ---
@@ -70,48 +53,25 @@ flowchart LR
 
 ### 2.1. Nguồn dữ liệu & Xác thực cấu trúc nhãn
 
-Dự án sử dụng **2 nguồn dữ liệu có cùng nguồn gốc BCCD**:
-
-1. **Nguồn 1 – Kaggle** `paultimothymooney/blood-cells` **(thư mục** `dataset2-master/`**)**:
-   - Gồm `12,444` ảnh 4 dòng Bạch cầu. Nhãn được đặt trực tiếp theo tên thư mục (`EOSINOPHIL`, `LYMPHOCYTE`, `MONOCYTE`, `NEUTROPHIL`).
-   - **Lưu ý phân biệt rõ 2 thư mục con trong gói Kaggle này**:
-     - Trong `dataset2-master/` (Module 1 – phân loại 4 dòng bạch cầu): **KHÔNG có gán nhãn** `RBC`, chỉ có 4 thư mục bạch cầu.
-     - Trong `dataset-master/Annotations/*.xml` (thư mục phụ đi kèm cùng gói Kaggle): Khi kiểm tra trực tiếp bằng lệnh `grep` trên file thật, thư mục này chỉ có đúng `3,854` **thẻ** `<name>RBC</name>`, còn `WBC = 0` và `Platelets = 0` (bị thiếu nhãn!).
-2. **Nguồn 2 – GitHub** `Shenggan/BCCD_Dataset` **(chính chủ)**:
-   - Vì thư mục phụ trên Kaggle bị thiếu nhãn `WBC` và `Platelets`, nhóm lấy bản gốc chính chủ từ GitHub gồm `364` **ảnh** có đầy đủ `4,886` **Bounding Boxes** cho cả 3 lớp: `RBC` (4,153), `WBC` (372), `Platelets` (361).
+Dự án sử dụng bộ dữ liệu chuẩn quốc tế **Kaggle** `paultimothymooney/blood-cells` **(thư mục** `dataset2-master/`**)**:
+- Gồm `12,444` ảnh 4 dòng Bạch cầu. Nhãn được đặt trực tiếp theo tên thư mục (`EOSINOPHIL`, `LYMPHOCYTE`, `MONOCYTE`, `NEUTROPHIL`), phân bố cân bằng (~25%/lớp).
 
 ### 2.2. Lý do chọn tỉ lệ chia tập Train / Validation / Test
 
-- **Module 1 (Classification –** `12,444` **ảnh)**:
+- **Bộ Kaggle** `blood-cells` **(**`12,444` **ảnh)**:
   - Bộ gốc Kaggle đã cố định sẵn **20% (**`2,487` **ảnh)** làm tập `TEST` độc lập (tách từ tiêu bản bệnh nhân riêng biệt). Ta **giữ nguyên** tập `TEST` này để tránh Data Leakage và so sánh được với các nghiên cứu khác.
   - Từ tập `TRAIN` gốc (`9,957` ảnh), ta tách **85% Train (**`8,463` **ảnh)** và **15% Validation (**`1,494` **ảnh)** $\rightarrow$ tính trên toàn bộ bộ dữ liệu là `68% Train – 12% Val – 20% Test`.
   - *Cơ sở khoa học*: Với quy mô \~10,000 ảnh, tập Validation \~1,500 ảnh (\~375 ảnh/lớp) là đủ lớn để đường cong `Val Loss / Val Acc` ổn định (không bị dao động nhiễu), trong khi vẫn dành phần lớn dữ liệu (`85%`) cho mô hình học đặc trưng.
-- **Module 2 (Detection –** `364` **ảnh /** `4,886` **boxes)**:
-  - Chia tỉ lệ chuẩn `70% Train (254) – 15% Val (55) – 15% Test (55)`. Nhờ mỗi ảnh chứa \~13–15 tế bào, mỗi tập Val và Test vẫn có khoảng `750` khung tế bào (`~630 RBC, ~55 WBC, ~65 Platelets`), đảm bảo độ tin cậy khi tính `mAP@0.5`.
 
-### 2.3. Chi tiết các hàm quan trọng trong `src/eda.py`
+### 2.3. Chi tiết hàm quan trọng trong `src/eda.py`
 
-#### 1. `train_test_split(df, test_size=0.15, stratify=df["label"], random_state=42)`
+#### `train_test_split(df, test_size=0.15, stratify=df["label"], random_state=42)`
 
 - **Tác dụng**: Chia tập Train gốc thành Train và Validation.
 - **Tham số quan trọng**:
   - `stratify=df["label"]`: Chia phân tầng — giữ nguyên tỉ lệ 4 lớp (\~25% mỗi lớp) ở cả Train và Val.
   - `random_state=42`: Cố định hạt giống ngẫu nhiên để tái lập thí nghiệm giống hệt nhau giữa máy Local và Google Colab.
 - **Ngoại lệ cần tránh**: Không bao giờ gộp `TEST` gốc vào `TRAIN` rồi mới chia lại (gây rò rỉ dữ liệu – *Data Leakage*).
-
-#### 2. `parse_voc_xml(xml_path)` & Chuyển đổi Pascal VOC sang YOLO
-
-- **Tác dụng**: Đọc tọa độ pixel `(xmin, ymin, xmax, ymax)` từ file `.xml` và chuẩn hóa về định dạng YOLO `(class_id, x_center, y_center, box_width, box_height)` thuộc `[0, 1]`.
-- **Công thức chuyển đổi**:
-
-$$
-x_c = \frac{x_{\min} + x_{\max}}{2 \cdot W}, \quad y_c = \frac{y_{\min} + y_{\max}}{2 \cdot H}, \quad b_w = \frac{x_{\max} - x_{\min}}{W}, \quad b_h = \frac{y_{\max} - y_{\min}}{H}
-$$
-
-- **Các ngoại lệ đã xử lý trong code**:
-  1. Tọa độ vượt ngoài khung ảnh (vd `xmin < 0` hoặc `xmax > W`): dùng `max(0, min(w, ...))` để kẹp lại trong `[0, W]`.
-  2. Box suy biến (`xmax <= xmin` hoặc `ymax <= ymin`): bỏ qua để tránh lỗi diện tích bằng 0.
-  3. Ảnh thiếu file XML hoặc XML rỗng không có object: kiểm tra `if not img_path.exists()` và `if not boxes:` để tránh crash.
 
 ---
 
@@ -273,20 +233,9 @@ Chạy chương trình tương tác chỉnh thanh trượt `Mode (Số 8 / Ảnh
   3. **Tại sao `Bilateral Filter` tốt cho Classical CV (tách nhân) nhưng KHÔNG nên chạy trực tiếp lên ảnh màu đưa vào CNN?** Vì ảnh Kaggle kích thước nhỏ (`320×240`), các hạt bào tương đặc hiệu chỉ cỡ `2–3 pixels`; chạy Bilateral lên ảnh đầu vào CNN sẽ làm trơn mịn mất các vi hạt này. Do đó ta tách 2 nhánh: dùng Bilateral để tìm tâm nhân chính xác, nhưng lấy ảnh màu đưa vào CNN trực tiếp từ ảnh gốc + **Light CLAHE (`clipLimit=1.5`)** cắt khung **`224×224`** khớp 1:1 đầu vào CNN.
   4. **Tại sao trên tập Test sạch, `Raw` và `Fixed-ROI` chênh nhau ~1% là hoàn toàn bình thường?** Vì tập `TEST` (2,487 ảnh) chỉ nhân bản xoay ~25 lần từ ~100 tế bào gốc $\rightarrow$ chênh `1%` (~25 ảnh) thực chất chỉ tương đương **đúng 1 tế bào gốc duy nhất**! Trên ảnh sạch, CNN sâu đã tự học được cách bỏ qua nền, còn sức mạnh thực sự của tiền xử lý CLAHE + ROI thể hiện rõ ở **bài test độ bền vững (ảnh thiếu sáng / tương phản kém)** và khi kết hợp thành **Dual-View Ensemble (`0.5·P_Raw + 0.5·P_FixedROI`)**.
 
-#### 2. Module 2 – Phát hiện & Đếm `RBC / WBC / Platelets` (`notebooks/train_bccd_yolov8_colab.ipynb`)
-
-- **Mô hình**: `YOLOv8s` (pre-trained COCO).
-- **Tham số quan trọng**:
-  - `imgsz=640, batch=16, epochs=100, patience=25` (Early Stopping tự dừng khi 25 epochs không cải thiện).
-  - `fliplr=0.5, flipud=0.5, degrees=15.0` + **Mosaic Augmentation** (ghép 4 ảnh thành 1 $\rightarrow$ giải quyết bài toán chỉ có 364 ảnh gốc!).
-  - `hsv_h=0.015`: Giữ nguyên sắc độ màu thuốc nhuộm.
-- **3 hàm Loss của YOLOv8**: `box_loss` (tọa độ khung CIoU), `cls_loss` (phân loại lớp), `dfl_loss` (tinh chỉnh sát 4 cạnh khung).
-- **Kết quả tham khảo ban đầu**: `mAP@0.5 = 94.46%`, `mAP@0.5:0.95 = 62.71%`, `Recall = 92.40%` (`WBC = 100%`, `RBC = 99%`, `Platelets = 98%`).
-- **Cách đọc Confusion Matrix của YOLO**: Chuẩn hóa theo **CỘT (**`True`**)** và có thêm cột `background` (các khung `background -> RBC = 0.86` chủ yếu là hồng cầu ở sát mép ảnh bị người gán nhãn bỏ sót nhưng YOLO vẫn phát hiện được).
-
 ---
 
-## PHẦN 5: BỘ 15 CÂU HỎI VẤN ĐÁP "HỎI XOÁY – ĐÁP XOAY" (ÔN TỦ TRƯỚC KHI BẢO VỆ)
+## PHẦN 5: BỘ 16 CÂU HỎI VẤN ĐÁP "HỎI XOÁY – ĐÁP XOAY" (ÔN TỦ TRƯỚC KHI BẢO VỆ)
 
  1. **Tại sao em lại chuyển từ RGB sang HSV và LAB mà không xử lý trực tiếp trên RGB?**$\rightarrow$ Vì trong RGB, màu sắc và độ sáng bị dính chặt vào nhau; khi đèn kính hiển vi sáng/tối không đều, cả 3 kênh R, G, B đều biến đổi mạnh. HSV và LAB tách riêng Độ sáng (`V` / `L`) khỏi Màu sắc (`H, S` / `a, b`), giúp ổn định tuyệt đối trước sự thay đổi ánh sáng.
  2. **Tại sao chỉ chạy CLAHE trên kênh** `L` **của không gian** `LAB`**?**$\rightarrow$ Để chỉ tăng tương phản độ sáng mà giữ nguyên 100% màu sắc thuốc nhuộm trên 2 kênh `a` và `b`.
@@ -301,8 +250,6 @@ Chạy chương trình tương tác chỉnh thanh trượt `Mode (Số 8 / Ảnh
 11. **Vai trò của** `Distance Transform` **trong thuật toán Watershed là gì? Nếu chọn ngưỡng** `sure_fg` **quá thấp hoặc quá cao sẽ bị gì?**$\rightarrow$ `Distance Transform` tính khoảng cách tới viền đen, làm tâm 2 tế bào dính sáng rực còn chỗ thắt eo tối hơn $\rightarrow$ lấy ngưỡng để cắt đứt eo tạo 2 hạt giống tách rời. Ngưỡng quá thấp $\rightarrow$ không tách được (under-segmentation); quá cao $\rightarrow$ mất hạt giống của tế bào nhỏ.
 12. **Vì sao trong** `extract_roi_and_contours` **em phải gom các contour trong bán kính** `75 px` **quanh contour lớn nhất?**$\rightarrow$ Vì nhân *Neutrophil* thường chia 3–5 thùy nối bằng sợi mảnh, trên ảnh nhị phân dễ bị tách thành 2–3 mảnh rời; gom lại giúp khung ROI bao trọn toàn bộ tế bào thay vì cắt mất một nửa nhân.
 13. **Khi làm Data Augmentation cho tế bào máu, phép nào NÊN dùng và phép nào TRÁNH dùng?**$\rightarrow$ Nên dùng biến đổi góc nhìn (lật ngang/dọc, xoay, zoom nhẹ) vì tế bào có cấu trúc gần hình cầu; tránh đổi sắc độ `Hue` mạnh vì sẽ phá hỏng màu sắc thuốc nhuộm đặc trưng (vd hạt đỏ-cam của Eosinophil).
-14. **Tại sao bộ BCCD chỉ có 364 ảnh nhưng YOLOv8s vẫn đạt** `mAP@0.5 = 94.46%`**?**$\rightarrow$ Vì Object Detection học theo số lượng đối tượng (`4,886` boxes trên 364 ảnh), kết hợp Transfer Learning từ COCO (330,000 ảnh) và Mosaic Augmentation ghép 4 ảnh mỗi epoch giúp mô hình học hàng chục nghìn biến thể vi trường.
-15. **Trong Confusion Matrix của YOLOv8, tại sao hàng** `RBC` **có cả** `0.99` **và** `0.86`**?**$\rightarrow$ Vì YOLO chuẩn hóa theo Cột (`True`) và có thêm cột `background`. Ô `(True=RBC, Pred=RBC) = 0.99` là tỉ lệ tìm đúng hồng cầu (99%), còn ô `(True=background, Pred=RBC) = 0.86` nghĩa là trong các khung báo động giả (thường là hồng cầu ở sát mép ảnh bị người gán nhãn bỏ sót), 86% là khung RBC.
-16. **Tại sao không chuyển ảnh tế bào máu thành ảnh nhị phân (trắng-đen) rồi đưa vào CNN học cho nhẹ và đỡ nhiễu nền?**$\rightarrow$ Vì ảnh nhị phân xóa sạch 100% thông tin màu sắc thuốc nhuộm và kết cấu hạt bào tương (đặc biệt hạt đỏ-cam của *Eosinophil* và vân chất nhiễm sắc trong nhân). Khi đó *Eosinophil* và *Neutrophil* (đều có nhân chia thùy) sẽ trông giống hệt nhau trên ảnh nhị phân, làm độ chính xác tụt nặng. Ảnh nhị phân chỉ dùng làm mặt nạ (Mask) để định vị tâm/cắt ROI và đo hình học cho mô hình Baseline.
-17. **Tại sao trên ảnh Test sạch, ảnh `Raw` đôi khi vẫn ngang hoặc nhỉnh hơn ~1% so với ảnh `Fixed-ROI + CLAHE` khi train CNN?**$\rightarrow$ Có 2 lý do: (1) Tập `TEST` Kaggle (2,487 ảnh) được nhân bản xoay ~25 lần từ ~100 tế bào gốc, nên 1% chênh lệch thực chất chỉ tương đương 1 tế bào gốc duy nhất (không có ý nghĩa thống kê đáng kể); (2) Mạng CNN sâu đã tự học được khả năng lọc nền trên ảnh sạch, trong khi giá trị lớn nhất của tiền xử lý CLAHE + ROI nằm ở việc giúp mô hình Baseline tăng +28.4%, tăng độ bền vững khi ảnh bị thiếu sáng/tương phản kém, và có thể kết hợp với nhánh `Raw` thành **Dual-View Ensemble** để đạt độ chính xác cao nhất!
-18. **Tại sao đã học lọc thông thấp/thông cao trên miền tần số (FFT) nhưng em lại chọn lọc trên miền không gian (`Bilateral`, `CLAHE`) cho đồ án?**$\rightarrow$ Vì 3 lý do: (1) Ảnh kích thước nhỏ (`320×240`) và kernel nhỏ (`5×5`/`7×7`) nên lọc miền không gian nhanh hơn FFT 3–5 lần (FFT chỉ lợi khi kernel $\ge 31\times 31$); (2) Ảnh tế bào máu không có nhiễu tuần hoàn cần Notch Filter; (3) Lọc thông thấp miền tần số là lọc tuyến tính làm mờ biên nhân (Ideal LPF còn gây gợn sóng *Ringing*), kém hơn Bilateral Filter bảo toàn biên và CLAHE trên kênh `L`.
+14. **Tại sao không chuyển ảnh tế bào máu thành ảnh nhị phân (trắng-đen) rồi đưa vào CNN học cho nhẹ và đỡ nhiễu nền?**$\rightarrow$ Vì ảnh nhị phân xóa sạch 100% thông tin màu sắc thuốc nhuộm và kết cấu hạt bào tương (đặc biệt hạt đỏ-cam của *Eosinophil* và vân chất nhiễm sắc trong nhân). Khi đó *Eosinophil* và *Neutrophil* (đều có nhân chia thùy) sẽ trông giống hệt nhau trên ảnh nhị phân, làm độ chính xác tụt nặng. Ảnh nhị phân chỉ dùng làm mặt nạ (Mask) để định vị tâm/cắt ROI và đo hình học cho mô hình Baseline.
+15. **Tại sao trên ảnh Test sạch, ảnh `Raw` đôi khi vẫn ngang hoặc nhỉnh hơn ~1% so với ảnh `Fixed-ROI + CLAHE` khi train CNN?**$\rightarrow$ Có 2 lý do: (1) Tập `TEST` Kaggle (2,487 ảnh) được nhân bản xoay ~25 lần từ ~100 tế bào gốc, nên 1% chênh lệch thực chất chỉ tương đương 1 tế bào gốc duy nhất (không có ý nghĩa thống kê đáng kể); (2) Mạng CNN sâu đã tự học được khả năng lọc nền trên ảnh sạch, trong khi giá trị lớn nhất của tiền xử lý CLAHE + ROI nằm ở việc giúp mô hình Baseline tăng +28.4%, tăng độ bền vững khi ảnh bị thiếu sáng/tương phản kém, và có thể kết hợp với nhánh `Raw` thành **Dual-View Ensemble** để đạt độ chính xác cao nhất!
+16. **Tại sao đã học lọc thông thấp/thông cao trên miền tần số (FFT) nhưng em lại chọn lọc trên miền không gian (`Bilateral`, `CLAHE`) cho đồ án?**$\rightarrow$ Vì 3 lý do: (1) Ảnh kích thước nhỏ (`320×240`) và kernel nhỏ (`5×5`/`7×7`) nên lọc miền không gian nhanh hơn FFT 3–5 lần (FFT chỉ lợi khi kernel $\ge 31\times 31$); (2) Ảnh tế bào máu không có nhiễu tuần hoàn cần Notch Filter; (3) Lọc thông thấp miền tần số là lọc tuyến tính làm mờ biên nhân (Ideal LPF còn gây gợn sóng *Ringing*), kém hơn Bilateral Filter bảo toàn biên và CLAHE trên kênh `L`.

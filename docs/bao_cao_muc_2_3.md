@@ -1,6 +1,6 @@
 # MỤC 2.3: PHÂN TÍCH KẾT QUẢ ĐỊNH LƯỢNG VÀ ĐỊNH TÍNH (MA TRẬN NHẦM LẪN, MINH HỌA ĐÚNG/SAI VÀ PHÂN TÍCH NGUYÊN NHÂN THẤT BẠI)
 
-*(Tài liệu báo cáo học thuật chuẩn đưa vào Word – Đồ án cuối kỳ môn Xử lý ảnh số: Nhận diện và Phát hiện Tế bào máu – Blood Cell Detection)*
+*(Tài liệu báo cáo học thuật chuẩn đưa vào Word – Đồ án cuối kỳ môn Xử lý ảnh số: Phân loại 4 dòng Bạch cầu – WBC Classification)*
 
 ---
 

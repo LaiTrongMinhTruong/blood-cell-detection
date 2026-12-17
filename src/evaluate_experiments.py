@@ -1,6 +1,6 @@
 """
 Mục 2.2: Thực nghiệm & Thu thập Kết quả Đánh giá Khoa học Toàn diện (Experiments & Metrics Collection v2)
-Dự án: Nhận diện và Phát hiện Tế bào máu (Blood Cell Detection)
+Dự án: Phân loại 4 dòng Bạch cầu (WBC Classification)
 
 Thực thi 5 nhóm thực nghiệm định lượng trên dữ liệu thật (Kaggle Blood Cells 12,444 + 71 TEST_SIMPLE & BCCD 364 ảnh):
   - Exp A: Chất lượng tiền xử lý trên vùng tiêu bản hợp lệ (Masked PSNR, Masked SSIM, Entropy, RMS Contrast).

@@ -31,7 +31,7 @@ def main():
     cached_path = Path(kagglehub.dataset_download("paultimothymooney/blood-cells"))
     print(f"Cache path: {cached_path}")
 
-    # 1. Module 1: Classification (4 dong Bach cau - dataset2-master)
+    # Classification: 4 dong Bach cau (dataset2-master - Kaggle Blood Cells)
     cls_src = cached_path / "dataset2-master" / "dataset2-master" / "images"
     cls_dst = raw_root / "blood-cells"
     if cls_src.exists():
@@ -41,18 +41,7 @@ def main():
             if split_path.exists():
                 classes = sorted([d.name for d in split_path.iterdir() if d.is_dir()])
                 counts = {c: len(list((split_path / c).glob("*.*"))) for c in classes}
-                print(f"  [Classification - {split}] -> {counts}")
-
-    # 2. Module 2: Detection (RBC, WBC, Platelets - BCCD_Dataset chinh chu tu GitHub)
-    bccd_git_src = raw_root / "BCCD_Dataset" / "BCCD"
-    det_dst = raw_root / "bccd-detection"
-    if bccd_git_src.exists():
-        link_dir(bccd_git_src, det_dst)
-        n_imgs = len(list((det_dst / "JPEGImages").glob("*.*")))
-        n_xmls = len(list((det_dst / "Annotations").glob("*.xml")))
-        print(f"  [Detection - BCCD Official] -> {n_imgs} anh JPEG, {n_xmls} file nhan XML")
-    else:
-        print("  [Luu y] Chua co BCCD_Dataset. Chay: git clone --depth 1 https://github.com/Shenggan/BCCD_Dataset.git data/raw/BCCD_Dataset")
+                print(f"  [WBC Classification - {split}] -> {counts}")
 
 
 if __name__ == "__main__":

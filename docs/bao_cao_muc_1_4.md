@@ -1,6 +1,6 @@
 # MỤC 1.4: ĐỀ XUẤT VÀ TRIỂN KHAI CẢI TIẾN SO VỚI PHƯƠNG PHÁP GỐC
 
-*(Tài liệu báo cáo học thuật chuẩn đưa vào Word – Đồ án cuối kỳ môn Xử lý ảnh số: Nhận diện và Phát hiện Tế bào máu – Blood Cell Detection)*
+*(Tài liệu báo cáo học thuật chuẩn đưa vào Word – Đồ án cuối kỳ môn Xử lý ảnh số: Phân loại 4 dòng Bạch cầu – WBC Classification)*
 
 ---
 

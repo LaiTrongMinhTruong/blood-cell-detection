@@ -1,6 +1,6 @@
 # GHI CHÚ PHÂN TÍCH LỖI & CẬP NHẬT HUẤN LUYỆN MODEL TRÊN COLAB
 
-Tài liệu này tổng hợp các phát hiện kỹ thuật sau khi kiểm tra kết quả huấn luyện gần nhất (`outputs/baseline_ml_metrics.json`, `outputs/dl_wbc_metrics.json`, `notebooks/train_wbc_classifier_colab.ipynb`, `notebooks/train_bccd_yolov8_colab.ipynb`) và giải thích các điều chỉnh vừa cập nhật để nhóm chạy lại trên Colab L4 đạt kết quả cao nhất và tự tin bảo vệ trước hội đồng.
+Tài liệu này tổng hợp các phát hiện kỹ thuật sau khi kiểm tra kết quả huấn luyện gần nhất (`outputs/baseline_ml_metrics.json`, `notebooks/train_wbc_classifier_colab.ipynb`) và giải thích các điều chỉnh vừa cập nhật để nhóm chạy lại trên Colab L4 đạt kết quả cao nhất và tự tin bảo vệ trước hội đồng.
 
 ---
 
@@ -25,13 +25,12 @@ Tài liệu này tổng hợp các phát hiện kỹ thuật sau khi kiểm tra 
 * Nhân *Neutrophil* thường chia 3–5 thùy rời nhau trên ảnh nhị phân. Chỉ lấy `largest = max(valid_cnts)` khiến tâm `(cx, cy)` bị lệch sang 1 thùy bên rìa.
 * Cắt `160 × 160` loại bỏ tới **66% diện tích ảnh gốc `320 × 240`** (làm mất nhiều Hồng cầu xung quanh vốn là thước đo tỉ lệ kích thước tự nhiên), đồng thời buộc phải **phóng đại (`160 → 224`)** làm giảm thêm độ sắc nét.
 
-### Nguyên nhân 4: Đóng băng Backbone trên CPU (`dl_wbc_metrics.json`) & Số Epoch hơi non ở YOLOv8
+### Nguyên nhân 4: Đóng băng Backbone trên CPU
 * Bản chạy CPU đóng băng phần lớn backbone (`features[:14]` frozen): khi không fine-tune lại các lớp tích chập đầu tiên, ảnh bị đổi tương phản (Bilateral + CLAHE) lệch khỏi phân bố tự nhiên của ImageNet nên tụt mạnh.
-* Ở `train_bccd_yolov8_colab.ipynb`, việc hạ `epochs=30` hơi sớm vì trên bộ BCCD (364 ảnh), YOLOv8s thường chạm đỉnh hội tụ tốt nhất ở khoảng **epoch 33–45** (`mAP@0.5 ≈ 94.5%`).
 
 ---
 
-## 3. Các cải tiến đã cập nhật đồng bộ trong Code & 2 Notebook Colab
+## 3. Các cải tiến đã cập nhật đồng bộ trong Code & Notebook Colab
 
 1. **Tách rõ 2 nhánh xử lý ảnh (Trong `train_wbc_classifier_colab.ipynb`, `src/image_pipeline.py`, `src/dl_models.py`)**:
    * **Nhánh tìm tâm tế bào**: Giữ nguyên `Bilateral + Hybrid HSV+LAB + Otsu + Morphology` để tạo mặt nạ sạch, đồng thời **gom tất cả các thùy nhân nằm trong bán kính `≤ 75px`** quanh thùy lớn nhất (giải quyết triệt để lệch tâm *Neutrophil*).
@@ -43,8 +42,6 @@ Tài liệu này tổng hợp các phát hiện kỹ thuật sau khi kiểm tra 
    * Điều chỉnh `EPOCHS = 18`, tăng `label_smoothing = 0.08`, `weight_decay = 2e-4`.
    * **Đổi tiêu chí chọn checkpoint tốt nhất sang `min(val_loss)`** (chỉ cập nhật khi `vl < best_val_loss`) để lấy đúng mô hình tổng quát hóa tốt nhất, không bị dính trọng số học vẹt ở epoch cuối!
    * Tích hợp **Test-Time Augmentation (TTA: trung bình xác suất ảnh gốc + lật ngang + lật dọc)** cho nhánh cải tiến (`fixed_scale_roi`).
-3. **Cập nhật `train_bccd_yolov8_colab.ipynb`**:
-   * Nâng lại `epochs=80, patience=20` để YOLOv8s có đủ không gian chạm đỉnh `mAP@0.5` cao nhất rồi mới Early Stopping.
 
 ---
 

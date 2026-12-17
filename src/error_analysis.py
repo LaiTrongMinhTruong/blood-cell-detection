@@ -1,6 +1,6 @@
 """
 Mục 2.3: Phân tích Kết quả Định lượng và Định tính (Quantitative & Qualitative Error / Failure Analysis)
-Dự án: Nhận diện và Phát hiện Tế bào máu (Blood Cell Detection)
+Dự án: Phân loại 4 dòng Bạch cầu (WBC Classification)
 
 Đầu vào: Kết quả dự đoán thật trên 2,487 ảnh tập Test từ Mục 2.2 (outputs/experiments_2_2/).
 Đầu ra:

@@ -1,6 +1,6 @@
 # MỤC 2.2: THỰC NGHIỆM VÀ THU THẬP KẾT QUẢ BẰNG CÁC ĐỘ ĐO KHOA HỌC
 
-*(Tài liệu báo cáo học thuật chuẩn đưa vào Word – Đồ án cuối kỳ môn Xử lý ảnh số: Nhận diện và Phát hiện Tế bào máu – Blood Cell Detection)*
+*(Tài liệu báo cáo học thuật chuẩn đưa vào Word – Đồ án cuối kỳ môn Xử lý ảnh số: Phân loại 4 dòng Bạch cầu – WBC Classification)*
 
 ---
 
@@ -15,7 +15,7 @@ Toàn bộ các thực nghiệm định lượng trong Mục 2.2 được chạy
     - `TEST` (**2.487 ảnh** – `test.csv`): giữ độc lập hoàn toàn (623 Eosinophil, 620 Lymphocyte, 620 Monocyte, 624 Neutrophil), **0 trùng lặp mã băm MD5** với tập `TRAIN`.
     - `TEST_SIMPLE` (**71 ảnh gốc không xoay viền**: 13 Eosinophil, 6 Lymphocyte, 4 Monocyte, 48 Neutrophil): được đưa thêm vào làm tập kiểm chứng phụ độc lập để đánh giá hiệu năng trên tiêu bản nguyên gốc không bị cắt khuyết biên xoay.
   - **Phát hiện quan trọng về đặc tính chia tập:** Vì tập `TRAIN` gốc (9.957 ảnh) của Kaggle được sinh bằng phép tăng cường dữ liệu offline từ khoảng ~280 tế bào gốc, phép chia 85/15 tạo ra `Val` chứa các bản xoay khác góc của cùng tế bào gốc với `Train` (khiến `Val Accuracy` luôn đạt `99%–100%`), trong khi tập `TEST` (2.487 ảnh) được sinh từ nhóm ~71 tế bào gốc hoàn toàn tách biệt. Do đó, **kết quả trên tập `TEST` độc lập (2.487 ảnh) là thước đo khách quan duy nhất** để đánh giá năng lực tổng quát hóa.
-- **Bộ dữ liệu định vị `BCCD_Dataset` (Module 2):** **364 ảnh** kính hiển vi $640 \times 480$ kèm nhãn XML (4.886 hộp giới hạn, gồm **358 ảnh chứa nhãn Ground-Truth WBC**) dùng để đo trực tiếp độ chính xác phân đoạn/định vị bằng **IoU** và **Dice** (thư mục `dataset-master` đi kèm trên Kaggle chỉ có 343 XML chứa nhãn `RBC`, thiếu nhãn `WBC` và `Platelets`).
+- **Tập kiểm định phân đoạn phụ trợ `BCCD_Dataset`:** **358 ảnh** kính hiển vi $640 \times 480$ có nhãn Ground-Truth vị trí **WBC** dùng để đo trực tiếp độ chính xác phân đoạn/định vị tế bào bạch cầu bằng **IoU** và **Dice**.
 
 ---
 
@@ -96,7 +96,6 @@ Nhờ điều kiện lọc tiểu cầu kép và hợp nhất chính xác mặt 
 | **NEUTROPHIL** | 0.8350 | **0.9487** | 0.8882 | 0.9855 | 0.9691 | 624 |
 | **Trung bình (Macro Avg)** | **0.9426** | **0.9382** | **0.9389** | **0.9920** | **0.9823** | **2.487** |
 
-*(Tham chiếu Module 2 – Phát hiện đa đối tượng bằng YOLOv8s của nhóm trên tập Test BCCD: `AP@0.50 RBC = 0.894`, `WBC = 0.997`, `Platelets = 0.943`, **`mAP@0.50 = 0.945`**).*
 
 ---
 

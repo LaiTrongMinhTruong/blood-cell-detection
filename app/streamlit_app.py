@@ -46,7 +46,7 @@ except Exception:
 
 
 st.set_page_config(
-    page_title="Blood Cell Detection & Analysis Demo",
+    page_title="WBC Classification & Analysis Demo",
     page_icon="🔬",
     layout="wide",
 )
