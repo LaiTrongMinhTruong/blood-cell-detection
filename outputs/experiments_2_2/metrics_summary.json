@@ -1,0 +1,251 @@
+{
+  "best_baseline_model": "Baseline_OrigDIP_SVM",
+  "best_improved_model": "Improved_1.4_HistGB",
+  "roc_auc_per_class": {
+    "EOSINOPHIL": 0.9834,
+    "LYMPHOCYTE": 1.0,
+    "MONOCYTE": 0.9992,
+    "NEUTROPHIL": 0.9855
+  },
+  "pr_ap_per_class": {
+    "EOSINOPHIL": 0.9621,
+    "LYMPHOCYTE": 1.0,
+    "MONOCYTE": 0.9979,
+    "NEUTROPHIL": 0.9691
+  },
+  "enhancement": [
+    {
+      "Method": "Gaussian Blur (5x5)",
+      "PSNR_Valid_dB": 44.598,
+      "PSNR_Valid_Std": 0.91,
+      "SSIM_Valid": 0.985,
+      "SSIM_Valid_Std": 0.0022,
+      "PSNR_FullFrame_dB": 30.597,
+      "Entropy_Gain_bits": -0.0287,
+      "RMS_Contrast_Gain": -0.373
+    },
+    {
+      "Method": "Median Filter (5x5)",
+      "PSNR_Valid_dB": 42.992,
+      "PSNR_Valid_Std": 0.851,
+      "SSIM_Valid": 0.9777,
+      "SSIM_Valid_Std": 0.0032,
+      "PSNR_FullFrame_dB": 38.846,
+      "Entropy_Gain_bits": -0.0442,
+      "RMS_Contrast_Gain": -0.305
+    },
+    {
+      "Method": "Bilateral Filter (d=7)",
+      "PSNR_Valid_dB": 42.715,
+      "PSNR_Valid_Std": 0.634,
+      "SSIM_Valid": 0.9752,
+      "SSIM_Valid_Std": 0.0029,
+      "PSNR_FullFrame_dB": 41.608,
+      "Entropy_Gain_bits": -0.0482,
+      "RMS_Contrast_Gain": -0.525
+    },
+    {
+      "Method": "Gốc: Bilateral + CLAHE (clip=2.5)",
+      "PSNR_Valid_dB": 19.791,
+      "PSNR_Valid_Std": 1.023,
+      "SSIM_Valid": 0.8347,
+      "SSIM_Valid_Std": 0.0248,
+      "PSNR_FullFrame_dB": 20.425,
+      "Entropy_Gain_bits": 0.7924,
+      "RMS_Contrast_Gain": 20.002
+    },
+    {
+      "Method": "Cải tiến 1.4: BorderClean + Bilateral + CLAHE (clip=2.0)",
+      "PSNR_Valid_dB": 20.808,
+      "PSNR_Valid_Std": 1.096,
+      "SSIM_Valid": 0.864,
+      "SSIM_Valid_Std": 0.0207,
+      "PSNR_FullFrame_dB": 10.391,
+      "Entropy_Gain_bits": 0.7107,
+      "RMS_Contrast_Gain": 17.605
+    }
+  ],
+  "segmentation_bccd": [
+    {
+      "Pipeline": "Gốc (Hybrid HSV+LAB + Adaptive ROI)",
+      "Num_Images": 358,
+      "Mean_IoU": 0.4091,
+      "Mean_Dice": 0.5744,
+      "HitRate_IoU_0.50": 0.1592,
+      "Center_Error_px": 35.05
+    },
+    {
+      "Pipeline": "Cải tiến 1.4 (Dual-Zone + Lọc tiểu cầu)",
+      "Num_Images": 358,
+      "Mean_IoU": 0.8026,
+      "Mean_Dice": 0.8872,
+      "HitRate_IoU_0.50": 0.9972,
+      "Center_Error_px": 10.23
+    }
+  ],
+  "classification": [
+    {
+      "Model": "Baseline_OrigDIP_RF",
+      "Feature_Dim": 346,
+      "Val_Accuracy": 0.9384,
+      "Test_Accuracy": 0.6695,
+      "Test_Precision_Macro": 0.7176,
+      "Test_Recall_Macro": 0.6693,
+      "Test_F1_Macro": 0.6738,
+      "TestSimple_71_Accuracy": 0.7324,
+      "Train_Time_s": 6.06,
+      "Batch_Infer_Time_s": 0.135
+    },
+    {
+      "Model": "Baseline_OrigDIP_SVM",
+      "Feature_Dim": 346,
+      "Val_Accuracy": 0.9351,
+      "Test_Accuracy": 0.6968,
+      "Test_Precision_Macro": 0.7252,
+      "Test_Recall_Macro": 0.6967,
+      "Test_F1_Macro": 0.6984,
+      "TestSimple_71_Accuracy": 0.831,
+      "Train_Time_s": 20.16,
+      "Batch_Infer_Time_s": 16.689
+    },
+    {
+      "Model": "Improved_1.4_RF",
+      "Feature_Dim": 418,
+      "Val_Accuracy": 0.996,
+      "Test_Accuracy": 0.8762,
+      "Test_Precision_Macro": 0.9001,
+      "Test_Recall_Macro": 0.8761,
+      "Test_F1_Macro": 0.8789,
+      "TestSimple_71_Accuracy": 0.8732,
+      "Train_Time_s": 6.64,
+      "Batch_Infer_Time_s": 0.188
+    },
+    {
+      "Model": "Improved_1.4_SVM_RBF",
+      "Feature_Dim": 418,
+      "Val_Accuracy": 0.9839,
+      "Test_Accuracy": 0.8725,
+      "Test_Precision_Macro": 0.8899,
+      "Test_Recall_Macro": 0.8725,
+      "Test_F1_Macro": 0.8747,
+      "TestSimple_71_Accuracy": 0.9014,
+      "Train_Time_s": 14.66,
+      "Batch_Infer_Time_s": 14.641
+    },
+    {
+      "Model": "Improved_1.4_HistGB",
+      "Feature_Dim": 418,
+      "Val_Accuracy": 0.998,
+      "Test_Accuracy": 0.9381,
+      "Test_Precision_Macro": 0.9426,
+      "Test_Recall_Macro": 0.9382,
+      "Test_F1_Macro": 0.9389,
+      "TestSimple_71_Accuracy": 0.9014,
+      "Train_Time_s": 56.33,
+      "Batch_Infer_Time_s": 0.319
+    },
+    {
+      "Model": "Improved_1.4_SoftVoting_Ensemble",
+      "Feature_Dim": 418,
+      "Val_Accuracy": 0.992,
+      "Test_Accuracy": 0.8854,
+      "Test_Precision_Macro": 0.9041,
+      "Test_Recall_Macro": 0.8854,
+      "Test_F1_Macro": 0.8878,
+      "TestSimple_71_Accuracy": 0.9155,
+      "Train_Time_s": 101.27,
+      "Batch_Infer_Time_s": 14.625
+    }
+  ],
+  "ablation_1_4_steps": [
+    {
+      "Ablation_Step": "0. Gốc (Adaptive ROI + 346 đặc trưng)",
+      "Feature_Dim": 346,
+      "Classifier": "HistGradientBoosting",
+      "Test_Accuracy": 0.6208,
+      "Test_F1_Macro": 0.611
+    },
+    {
+      "Ablation_Step": "1. + BorderClean, Fixed-Scale ROI & Màu Nhân-Bào tương cơ bản (354)",
+      "Feature_Dim": 354,
+      "Classifier": "HistGradientBoosting",
+      "Test_Accuracy": 0.8713,
+      "Test_F1_Macro": 0.8732
+    },
+    {
+      "Ablation_Step": "2. + Hình thái học, Độ lõm Concavity & 7 Hu Moments (375)",
+      "Feature_Dim": 375,
+      "Classifier": "HistGradientBoosting",
+      "Test_Accuracy": 0.9103,
+      "Test_F1_Macro": 0.911
+    },
+    {
+      "Ablation_Step": "3. + Độ thô Nhiễm sắc & Chỉ số Huyết học Eos/Mono (385)",
+      "Feature_Dim": 385,
+      "Classifier": "HistGradientBoosting",
+      "Test_Accuracy": 0.9373,
+      "Test_F1_Macro": 0.938
+    },
+    {
+      "Ablation_Step": "4. + Kết cấu Vi thể High-Res 128x128 GLCM + LBP (Đầy đủ 418)",
+      "Feature_Dim": 418,
+      "Classifier": "HistGradientBoosting",
+      "Test_Accuracy": 0.9381,
+      "Test_F1_Macro": 0.9389
+    }
+  ],
+  "per_class_best_improved": [
+    {
+      "Class": "EOSINOPHIL",
+      "Precision": 0.9372,
+      "Recall": 0.862,
+      "F1_Score": 0.898,
+      "Support": 623
+    },
+    {
+      "Class": "LYMPHOCYTE",
+      "Precision": 0.9984,
+      "Recall": 0.9935,
+      "F1_Score": 0.996,
+      "Support": 620
+    },
+    {
+      "Class": "MONOCYTE",
+      "Precision": 1.0,
+      "Recall": 0.9484,
+      "F1_Score": 0.9735,
+      "Support": 620
+    },
+    {
+      "Class": "NEUTROPHIL",
+      "Precision": 0.835,
+      "Recall": 0.9487,
+      "F1_Score": 0.8882,
+      "Support": 624
+    },
+    {
+      "Class": "Macro Avg",
+      "Precision": 0.9426,
+      "Recall": 0.9382,
+      "F1_Score": 0.9389,
+      "Support": 2487
+    }
+  ],
+  "speed_cpu": [
+    {
+      "Pipeline": "Gốc End-to-End (Baseline_OrigDIP_SVM)",
+      "Latency_ms_per_img": 15.96,
+      "Throughput_FPS": 62.68
+    },
+    {
+      "Pipeline": "Cải tiến 1.4 End-to-End (Improved_1.4_HistGB)",
+      "Latency_ms_per_img": 48.18,
+      "Throughput_FPS": 20.75
+    },
+    {
+      "Pipeline": "Chỉ Tiền xử lý + Phân đoạn Song vùng 1.4",
+      "Latency_ms_per_img": 11.4,
+      "Throughput_FPS": 87.71
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+Pipeline,Latency_ms_per_img,Throughput_FPS
+Gốc End-to-End (Baseline_OrigDIP_SVM),15.96,62.68
+Cải tiến 1.4 End-to-End (Improved_1.4_HistGB),48.18,20.75
+Chỉ Tiền xử lý + Phân đoạn Song vùng 1.4,11.4,87.71
