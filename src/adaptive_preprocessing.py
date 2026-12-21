@@ -1,0 +1,318 @@
+"""
+Mục 1.2 & 1.3 (Nâng cấp Đa nguồn – Adaptive Unified Preprocessing Pipeline):
+Một pipeline xử lý ảnh THỐNG NHẤT DUY NHẤT (không hardcode if-else theo tên bộ dataset),
+tự động thích nghi với đặc tính quang học, kích thước và màu thuốc nhuộm của từng ảnh đầu vào:
+
+  1. standardize_resolution()     : Quy đổi đồng bộ tỉ lệ không gian (cạnh ngắn = 240 px, giữ nguyên aspect ratio)
+                                    giúp kernel hình thái học & bán kính lọc tiểu cầu đồng nhất giữa BCCD (320×240),
+                                    PBC (360×363) và Raabin-WBC (575×575).
+  2. auto_clean_borders()         : Tự động phát hiện & lấp góc đen tam giác (V <= 25 dính biên) bằng màu nền
+                                    huyết tương Percentile_75; ảnh sạch không có góc đen sẽ tự động bỏ qua.
+  3. reinhard_color_normalize()   : Chuẩn hóa màu thuốc nhuộm & độ sáng theo Reinhard (2001) trên không gian CIE-Lab,
+                                    đưa ảnh từ nhiều bệnh viện / kính hiển vi khác nhau về cùng phân bố màu chuẩn.
+  4. extract_adaptive_roi()       : Tách tâm cụm nhân bằng Hybrid HSV+LAB + Otsu + Morphology (lọc tiểu cầu nhiễu),
+                                    cắt khung Fixed-Scale 224×224 với BORDER_REFLECT_101 + Light CLAHE (1.5) cho CNN.
+"""
+
+from pathlib import Path
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+
+
+# Thống kê tham chiếu chuẩn CIE-Lab (OpenCV uint8 scale: L in [0,255], a,b in [0,255])
+# tương ứng tiêu bản Giemsa/Wright sáng rõ, nền huyết tương sạch, nhân tím đậm, hồng cầu hồng dịu.
+# Có thể tính lại chính xác hơn từ tập ảnh mẫu chuẩn bằng hàm compute_lab_reference_stats().
+DEFAULT_LAB_REF_STATS = {
+    "mean": np.array([196.0, 134.5, 128.0], dtype=np.float32),
+    "std": np.array([26.0, 9.5, 9.0], dtype=np.float32),
+}
+
+
+def standardize_resolution(img_bgr: np.ndarray, short_side: int = 240) -> np.ndarray:
+    """
+    Chuẩn hóa tỉ lệ không gian theo cạnh ngắn (mặc định 240 px, giữ nguyên tỉ lệ khung hình).
+    - Ảnh lớn hơn (PBC 360×363, Raabin 575×575): dùng INTER_AREA tránh răng cưa / aliasing.
+    - Ảnh nhỏ hơn: dùng INTER_CUBIC giữ mượt biên.
+    """
+    h, w = img_bgr.shape[:2]
+    cur_short = min(h, w)
+    if cur_short == short_side:
+        return img_bgr.copy()
+    scale = short_side / float(cur_short)
+    new_w = max(1, int(round(w * scale)))
+    new_h = max(1, int(round(h * scale)))
+    interp = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_CUBIC
+    return cv2.resize(img_bgr, (new_w, new_h), interpolation=interp)
+
+
+def auto_clean_borders(img_bgr: np.ndarray, v_thresh: int = 25) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Tự động phát hiện và lấp đầy góc đen viền ảnh (do xoay ảnh ở BCCD).
+    Chỉ tác động lên thành phần tối (V <= v_thresh) tiếp giáp 4 mép ngoài ảnh.
+    Với ảnh sạch không có góc đen (PBC, Raabin), border_mask = 0 và ảnh giữ nguyên 100%.
+    """
+    hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
+    dark = (hsv[:, :, 2] <= v_thresh).astype(np.uint8)
+    h, w = dark.shape
+
+    num_labels, labels = cv2.connectedComponents(dark, connectivity=8)
+    border_mask = np.zeros((h, w), dtype=np.uint8)
+
+    if num_labels > 1:
+        border_ids = set(
+            np.concatenate([
+                labels[0, :],
+                labels[h - 1, :],
+                labels[:, 0],
+                labels[:, w - 1],
+            ])
+        )
+        border_ids.discard(0)
+        if border_ids:
+            for bid in border_ids:
+                border_mask[labels == bid] = 255
+            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+            border_mask = cv2.dilate(border_mask, kernel, iterations=1)
+
+    valid_mask = cv2.bitwise_not(border_mask)
+    cleaned = img_bgr.copy()
+    if np.any(border_mask > 0) and np.any(valid_mask > 0):
+        bg_color = np.percentile(img_bgr[valid_mask > 0], 75, axis=0).astype(np.uint8)
+        cleaned[border_mask > 0] = bg_color
+
+    return cleaned, border_mask
+
+
+def compute_lab_reference_stats(ref_images_bgr: list[np.ndarray]) -> dict:
+    """Tính trung bình (mean) và độ lệch chuẩn (std) chuẩn trên không gian CIE-Lab từ danh sách ảnh mẫu chuẩn."""
+    means, stds = [], []
+    for img in ref_images_bgr:
+        std_img = standardize_resolution(img, short_side=240)
+        clean_img, bmask = auto_clean_borders(std_img)
+        valid = bmask == 0
+        lab = cv2.cvtColor(clean_img, cv2.COLOR_BGR2LAB).astype(np.float32)
+        pixels = lab[valid] if np.any(valid) else lab.reshape(-1, 3)
+        means.append(pixels.mean(axis=0))
+        stds.append(pixels.std(axis=0))
+    return {
+        "mean": np.mean(means, axis=0).astype(np.float32),
+        "std": np.mean(stds, axis=0).astype(np.float32),
+    }
+
+
+def reinhard_color_normalize(
+    img_bgr: np.ndarray,
+    ref_stats: dict | None = None,
+    valid_mask: np.ndarray | None = None,
+    strength: float = 0.85,
+) -> np.ndarray:
+    """
+    Chuẩn hóa màu thuốc nhuộm & độ sáng theo Reinhard et al. (2001) trên không gian CIE-Lab:
+        c_norm = ((c - mu_src) / (sigma_src + eps)) * sigma_ref + mu_ref
+    Pha trộn nhẹ theo hệ số `strength` (mặc định 0.85) để đồng bộ tông màu giữa nhiều bệnh viện
+    mà vẫn bảo toàn tương phản hạt đặc hiệu (đặc biệt hạt đỏ-cam của Eosinophil).
+    """
+    stats = ref_stats if ref_stats is not None else DEFAULT_LAB_REF_STATS
+    ref_mean = stats["mean"]
+    ref_std = stats["std"]
+
+    lab = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
+    if valid_mask is not None and np.any(valid_mask > 0):
+        pixels = lab[valid_mask > 0]
+    else:
+        pixels = lab.reshape(-1, 3)
+
+    src_mean = pixels.mean(axis=0)
+    src_std = np.maximum(pixels.std(axis=0), 1.0)
+
+    # Giới hạn hệ số khuếch đại độ lệch chuẩn trong [0.5, 2.0] tránh khuếch đại nhiễu trên ảnh phẳng
+    scale_ratio = np.clip(ref_std / src_std, 0.5, 2.0)
+    lab_norm = (lab - src_mean) * scale_ratio + ref_mean
+    lab_blend = strength * lab_norm + (1.0 - strength) * lab
+    lab_out = np.clip(lab_blend, 0, 255).astype(np.uint8)
+    return cv2.cvtColor(lab_out, cv2.COLOR_LAB2BGR)
+
+
+def locate_wbc_center(img_bgr: np.ndarray, border_mask: np.ndarray | None = None) -> tuple[int, int, np.ndarray]:
+    """
+    Tìm tâm cụm nhân bạch cầu trên ảnh đã chuẩn hóa kích thước & màu sắc:
+      Bilateral -> CLAHE(2.0) -> Hybrid HSV+LAB -> Otsu(min=30) -> Open/Close
+      -> Gom cụm các thùy nhân trong bán kính <= 55 px & diện tích >= 12% thùy chính (lọc tiểu cầu).
+    """
+    h, w = img_bgr.shape[:2]
+    valid_mask = cv2.bitwise_not(border_mask) if border_mask is not None else np.full((h, w), 255, dtype=np.uint8)
+
+    denoised = cv2.bilateralFilter(img_bgr, d=7, sigmaColor=50, sigmaSpace=50)
+    lab = cv2.cvtColor(denoised, cv2.COLOR_BGR2LAB)
+    l_ch, a_ch, b_ch = cv2.split(lab)
+    l_enh = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(l_ch)
+    enh = cv2.cvtColor(cv2.merge((l_enh, a_ch, b_ch)), cv2.COLOR_LAB2BGR)
+
+    hsv = cv2.cvtColor(enh, cv2.COLOR_BGR2HSV)
+    h_ch, s_ch, _ = cv2.split(hsv)
+    _, _, b_enh = cv2.split(cv2.cvtColor(enh, cv2.COLOR_BGR2LAB))
+
+    blue_excess = np.clip(128.0 - b_enh.astype(np.float32), 0, 128) * 2.0
+    purple_gate = ((h_ch >= 95) & (h_ch <= 168)).astype(np.float32)
+    purple_map = np.clip((0.55 * s_ch.astype(np.float32) + 0.45 * blue_excess) * purple_gate, 0, 255).astype(np.uint8)
+    purple_map = cv2.bitwise_and(purple_map, purple_map, mask=valid_mask)
+
+    blur = cv2.GaussianBlur(purple_map, (5, 5), 0)
+    otsu_val, binary = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    if otsu_val < 30:
+        _, binary = cv2.threshold(blur, 30, 255, cv2.THRESH_BINARY)
+
+    k_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    k_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    mask = cv2.morphologyEx(binary, cv2.MORPH_OPEN, k_open)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, k_close)
+
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    valid_cnts = [c for c in contours if cv2.contourArea(c) >= 120]
+    if not valid_cnts:
+        return w // 2, h // 2, mask
+
+    largest = max(valid_cnts, key=cv2.contourArea)
+    max_area = cv2.contourArea(largest)
+    lx, ly, lw, lh = cv2.boundingRect(largest)
+    lcx, lcy = lx + lw / 2.0, ly + lh / 2.0
+
+    cluster = []
+    for c in valid_cnts:
+        area = cv2.contourArea(c)
+        x, y, cw, ch = cv2.boundingRect(c)
+        ccx, ccy = x + cw / 2.0, y + ch / 2.0
+        dist = float(np.hypot(ccx - lcx, ccy - lcy))
+        if dist <= 55.0 and area >= 0.12 * max_area:
+            cluster.append(c)
+
+    if not cluster:
+        cluster = [largest]
+
+    all_pts = np.vstack(cluster)
+    x, y, bw, bh = cv2.boundingRect(all_pts)
+    cx = int(round(x + bw / 2.0))
+    cy = int(round(y + bh / 2.0))
+    return cx, cy, mask
+
+
+def adaptive_standardize_image(
+    img_bgr: np.ndarray,
+    ref_stats: dict | None = None,
+    short_side: int = 240,
+    color_strength: float = 0.85,
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Chuẩn hóa ảnh toàn khung (dùng trực tiếp cho nhánh Xử lý ảnh cổ điển / Mục 1.4 của Đức):
+      1. Chuẩn hóa kích thước theo cạnh ngắn (240 px)
+      2. Tự động khử viền đen xoay (nếu có)
+      3. Chuẩn hóa màu thuốc nhuộm Reinhard trên CIE-Lab
+    Trả về: (ảnh BGR đã đồng bộ, border_mask).
+    """
+    resized = standardize_resolution(img_bgr, short_side=short_side)
+    cleaned, bmask = auto_clean_borders(resized)
+    valid_mask = cv2.bitwise_not(bmask)
+    norm_bgr = reinhard_color_normalize(cleaned, ref_stats=ref_stats, valid_mask=valid_mask, strength=color_strength)
+    return norm_bgr, bmask
+
+
+def extract_adaptive_cnn_roi(
+    img_bgr: np.ndarray,
+    ref_stats: dict | None = None,
+    crop_size: int = 224,
+    light_clahe: bool = True,
+    color_strength: float = 0.85,
+) -> np.ndarray:
+    """
+    Pipeline đầu vào chuẩn hóa cho Deep Learning (MobileNetV2 / ResNet50 / ResNet50+CBAM):
+      1. Chuẩn hóa tỉ lệ không gian (short_side=240) + Auto Border Clean + Reinhard Color Normalization
+      2. Tìm tâm cụm nhân bạch cầu (nhánh riêng có Bilateral để tách mask sạch)
+      3. Trên nhánh ảnh màu (KHÔNG chạy Bilateral để giữ trọn vi hạt bào tương 2–3px):
+         Light CLAHE (clipLimit=1.5) trên kênh L* -> Cắt ô vuông 224×224 quanh tâm với BORDER_REFLECT_101.
+    """
+    norm_bgr, bmask = adaptive_standardize_image(
+        img_bgr, ref_stats=ref_stats, short_side=240, color_strength=color_strength
+    )
+    cx, cy, _ = locate_wbc_center(norm_bgr, border_mask=bmask)
+
+    color_src = norm_bgr
+    if light_clahe:
+        lab = cv2.cvtColor(norm_bgr, cv2.COLOR_BGR2LAB)
+        l_ch, a_ch, b_ch = cv2.split(lab)
+        l_enh = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(8, 8)).apply(l_ch)
+        color_src = cv2.cvtColor(cv2.merge((l_enh, a_ch, b_ch)), cv2.COLOR_LAB2BGR)
+
+    h, w = color_src.shape[:2]
+    half = crop_size // 2
+    x1, y1 = cx - half, cy - half
+    x2, y2 = x1 + crop_size, y1 + crop_size
+
+    pad_l = max(0, -x1)
+    pad_t = max(0, -y1)
+    pad_r = max(0, x2 - w)
+    pad_b = max(0, y2 - h)
+
+    if any(p > 0 for p in (pad_l, pad_t, pad_r, pad_b)):
+        padded = cv2.copyMakeBorder(color_src, pad_t, pad_b, pad_l, pad_r, cv2.BORDER_REFLECT_101)
+        roi = padded[y1 + pad_t : y2 + pad_t, x1 + pad_l : x2 + pad_l]
+    else:
+        roi = color_src[y1:y2, x1:x2]
+
+    if roi.shape[0] != crop_size or roi.shape[1] != crop_size:
+        roi = cv2.resize(roi, (crop_size, crop_size), interpolation=cv2.INTER_AREA)
+    return roi
+
+
+def visualize_multisource_standardization(
+    samples_by_source: dict[str, tuple[str, np.ndarray]],
+    out_path: Path,
+    ref_stats: dict | None = None,
+):
+    """
+    Vẽ hình minh họa 300 DPI so sánh 4 cột cho từng nguồn dữ liệu (BCCD, PBC, Raabin):
+      Cột 1: Ảnh gốc (khác kích thước, khác tông màu nhuộm, có góc đen)
+      Cột 2: Sau chuẩn hóa kích thước & Auto Border-Clean
+      Cột 3: Sau chuẩn hóa màu thuốc nhuộm Reinhard (CIE-Lab)
+      Cột 4: Đầu ra đồng bộ Standardized ROI 224×224 (+ Light CLAHE 1.5)
+    """
+    n_rows = len(samples_by_source)
+    fig, axes = plt.subplots(n_rows, 4, figsize=(14, 3.3 * n_rows))
+    if n_rows == 1:
+        axes = np.expand_dims(axes, axis=0)
+
+    col_titles = [
+        "1. Ảnh gốc (Raw)",
+        "2. Scale + Auto Border Clean",
+        "3. Reinhard Stain Normalize",
+        "4. Standardized ROI (224×224)",
+    ]
+    fig.suptitle(
+        "Minh họa Adaptive Unified Pipeline: Đồng bộ hóa ảnh đa nguồn (BCCD – PBC – Raabin)",
+        fontsize=13.5,
+        fontweight="bold",
+    )
+
+    for r, (src_name, (cls_name, img_bgr)) in enumerate(samples_by_source.items()):
+        h0, w0 = img_bgr.shape[:2]
+        resized = standardize_resolution(img_bgr, short_side=240)
+        cleaned, bmask = auto_clean_borders(resized)
+        norm_bgr = reinhard_color_normalize(cleaned, ref_stats=ref_stats, valid_mask=cv2.bitwise_not(bmask))
+        roi_bgr = extract_adaptive_cnn_roi(img_bgr, ref_stats=ref_stats, crop_size=224, light_clahe=True)
+
+        imgs = [img_bgr, cleaned, norm_bgr, roi_bgr]
+        for c, im in enumerate(imgs):
+            ax = axes[r, c]
+            ax.imshow(cv2.cvtColor(im, cv2.COLOR_BGR2RGB))
+            if r == 0:
+                ax.set_title(col_titles[c], fontsize=10.5, fontweight="bold")
+            if c == 0:
+                ax.set_ylabel(f"{src_name}\n({cls_name})\n{w0}×{h0}", fontsize=9.5, fontweight="bold")
+            ax.set_xticks([])
+            ax.set_yticks([])
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    plt.tight_layout()
+    plt.savefig(out_path, dpi=300, bbox_inches="tight")
+    plt.close()
+    print(f"Đã xuất hình minh họa Adaptive Standardization tại: {out_path}")
