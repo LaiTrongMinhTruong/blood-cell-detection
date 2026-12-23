@@ -51,8 +51,9 @@ def imread_unicode(path: str) -> np.ndarray:
 
 def resolve_split_dataframe(project_root: Path, split_csv: str) -> pd.DataFrame:
     """
-    Đọc file CSV chia tập chuẩn của nhóm (data/processed/{train,val,test}.csv)
-    và ánh xạ đường dẫn sang máy cục bộ mà KHÔNG chỉnh sửa file CSV gốc của nhóm.
+    Đọc file CSV chia tập chuẩn (train.csv hoặc multisource_train.csv).
+    Ưu tiên dùng trực tiếp `filepath` nếu tệp tồn tại trên máy hiện tại (hỗ trợ đa nguồn & Colab);
+    nếu không tồn tại thì tự động ánh xạ về `data/raw/blood-cells/<original_split>/<label>/<fname>`.
     """
     csv_path = project_root / "data" / "processed" / split_csv
     df = pd.read_csv(csv_path)
@@ -60,8 +61,12 @@ def resolve_split_dataframe(project_root: Path, split_csv: str) -> pd.DataFrame:
 
     resolved_paths = []
     for _, row in df.iterrows():
-        orig = str(row["filepath"]).replace("\\", "/")
-        fname = orig.split("/")[-1]
+        orig = str(row["filepath"])
+        if Path(orig).exists():
+            resolved_paths.append(orig)
+            continue
+        norm_orig = orig.replace("\\", "/")
+        fname = norm_orig.split("/")[-1]
         split_name = str(row["original_split"])
         label = str(row["label"])
         resolved_paths.append(str(raw_root / split_name / label / fname))
@@ -136,14 +141,29 @@ def clean_rotation_borders(img_bgr: np.ndarray, v_thresh: int = 25):
     return cleaned, border_mask
 
 
-def preprocess_improved(img_bgr: np.ndarray, clip_limit: float = 2.0):
+def preprocess_improved(
+    img_bgr: np.ndarray,
+    clip_limit: float = 2.0,
+    standardize_domain: bool = False,
+    ref_stats: dict | None = None,
+):
     """
     Chuỗi Tiền xử lý Cải tiến Mục 1.4 (đúng thứ tự vật lý):
+      0. (Tùy chọn đa nguồn) Chuẩn hóa tỉ lệ không gian (short_side=240) + Reinhard Stain Normalization
       1. Khử viền đen xoay (tránh biên giả khi lọc và cân bằng lược đồ xám cục bộ)
       2. Lọc song phương Bilateral Filter (d=7, sigmaColor=50, sigmaSpace=50)
       3. Cân bằng tương phản cục bộ CLAHE trên riêng kênh L* (CIE-Lab, clipLimit=2.0, tile=8x8)
     """
-    cleaned, border_mask = clean_rotation_borders(img_bgr)
+    work_img = img_bgr
+    if standardize_domain:
+        from src.adaptive_preprocessing import standardize_resolution, reinhard_color_normalize
+        work_img = standardize_resolution(img_bgr, short_side=240)
+
+    cleaned, border_mask = clean_rotation_borders(work_img)
+    if standardize_domain:
+        valid_mask = cv2.bitwise_not(border_mask)
+        cleaned = reinhard_color_normalize(cleaned, ref_stats=ref_stats, valid_mask=valid_mask, strength=0.85)
+
     denoised = cv2.bilateralFilter(cleaned, d=7, sigmaColor=50, sigmaSpace=50)
     lab = cv2.cvtColor(denoised, cv2.COLOR_BGR2LAB)
     l_ch, a_ch, b_ch = cv2.split(lab)

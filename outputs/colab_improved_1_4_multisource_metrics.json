@@ -1,0 +1,44 @@
+{
+  "improved_histgb_418": {
+    "test_accuracy": 0.9356,
+    "test_f1_macro": 0.9156,
+    "per_source": {
+      "BCCD": {
+        "n": 52,
+        "accuracy": 0.9038,
+        "macro_f1": 0.7914
+      },
+      "PBC": {
+        "n": 1362,
+        "accuracy": 0.9809,
+        "macro_f1": 0.977
+      },
+      "Raabin": {
+        "n": 2450,
+        "accuracy": 0.911,
+        "macro_f1": 0.8103
+      }
+    }
+  },
+  "resnet50_cbam_adaptive": {
+    "test_accuracy": 0.9938,
+    "test_f1_macro": 0.9913,
+    "per_source": {
+      "BCCD": {
+        "n": 52,
+        "accuracy": 0.9615,
+        "macro_f1": 0.9714
+      },
+      "PBC": {
+        "n": 1362,
+        "accuracy": 0.9985,
+        "macro_f1": 0.9978
+      },
+      "Raabin": {
+        "n": 2450,
+        "accuracy": 0.9918,
+        "macro_f1": 0.9825
+      }
+    }
+  }
+}
