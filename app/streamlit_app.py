@@ -34,7 +34,10 @@ from src.adaptive_preprocessing import (
     adaptive_standardize_image,
     auto_clean_borders,
     extract_adaptive_cnn_roi,
+    extract_physics_dip_cnn_img,
+    gentle_unsharp_mask,
     locate_wbc_center,
+    plasma_white_balance,
     reinhard_color_normalize,
     standardize_resolution,
 )
@@ -114,127 +117,46 @@ WBC_META = {
 }
 
 MODEL_REGISTRY = [
-    # --- Bộ 4 Bậc Cross-Domain mới nhất (Train: PBC + Raabin -> Unseen Test: Matek AML-LMU) ---
+    # --- 4 Mô hình Chốt Cross-Domain v2 (Train: PBC + Raabin -> Unseen Test: Matek AML-LMU 14,743 ảnh) ---
     {
-        "id": "cd_stage4_hybrid",
-        "label": "Bậc 4 — Hybrid ResNet50+CBAM + 418 đặc trưng Đức",
-        "file": "crossdomain_stage4_hybrid_cbam_hema418.pth",
+        "id": "cd_stage3_cbam",
+        "label": "Bậc 3b — ResNet50+CBAM Physics-DIP + TTA [93.11% ⭐ Chốt]",
+        "file": "crossdomain_stage3_resnet50_cbam_adaptive.pth",
         "kind": "dl",
-        "group": "Bậc 4 — Hybrid Fusion",
-        "desc": "Hợp nhất CBAM + 418 đặc trưng Huyết học bất biến miền (Đức)",
+        "group": "Bậc 3b — Physics-DIP + CBAM",
+        "desc": "93.11% Acc | 90.09% F1 | 96.64% EOS F1 (Chủ lực ứng dụng)",
         "default": True,
         "priority": 1,
     },
     {
-        "id": "cd_stage3_cbam",
-        "label": "Bậc 3b — ResNet50+CBAM (Adaptive + Reinhard)",
-        "file": "crossdomain_stage3_resnet50_cbam_adaptive.pth",
+        "id": "cd_stage2_basic_dip",
+        "label": "Bậc 2 — ResNet50 Physics-DIP (Tham chiếu) [90.86%]",
+        "file": "crossdomain_stage2_resnet50_basic_dip.pth",
         "kind": "dl",
-        "group": "Bậc 3 — Adaptive Pipeline",
-        "desc": "Chuẩn hóa màu Reinhard CIE-Lab + CBAM + TTA",
+        "group": "Bậc 2 — Physics-DIP (Tham chiếu)",
+        "desc": "90.86% Acc | Beer–Lambert Plasma WB + Gentle Unsharp",
         "default": True,
         "priority": 2,
     },
     {
-        "id": "cd_stage3_histgb",
-        "label": "Bậc 3a — Improved 1.4 HistGB (Đức 418-feat Adaptive)",
-        "file": "crossdomain_stage3_histgb_418_adaptive.joblib",
-        "kind": "histgb",
-        "group": "Bậc 3 — Improved 1.4 ML",
-        "desc": "418 đặc trưng Huyết học Mục 1.4 trên ảnh chuẩn hóa đa miền",
+        "id": "cd_stage1_resnet_raw",
+        "label": "Bậc 1b — ResNet50 Ảnh gốc (Raw) [91.34%]",
+        "file": "crossdomain_stage1_resnet50_raw.pth",
+        "kind": "dl",
+        "group": "Bậc 1b — Raw CNN Baseline",
+        "desc": "91.34% Acc | 87.25% F1 | Không xử lý ảnh",
         "default": True,
         "priority": 3,
     },
     {
-        "id": "cd_stage2_basic_dip",
-        "label": "Bậc 2 — ResNet50 Xử lý ảnh cơ bản (Basic DIP)",
-        "file": "crossdomain_stage2_resnet50_basic_dip.pth",
-        "kind": "dl",
-        "group": "Bậc 2 — Basic DIP",
-        "desc": "Scale 240 + Khử viền + Bilateral + CLAHE + ROI (chưa Reinhard)",
-        "default": True,
-        "priority": 4,
-    },
-    {
-        "id": "cd_stage1_resnet_raw",
-        "label": "Bậc 1b — ResNet50 Ảnh gốc (Raw)",
-        "file": "crossdomain_stage1_resnet50_raw.pth",
-        "kind": "dl",
-        "group": "Bậc 1 — Raw Baseline",
-        "desc": "Train trực tiếp trên ảnh gốc chưa qua xử lý ảnh",
-        "default": True,
-        "priority": 5,
-    },
-    {
         "id": "cd_stage1_ml_raw",
-        "label": "Bậc 1a — ML Ảnh gốc (Raw 346-feat)",
+        "label": "Bậc 1a — ML Ảnh gốc (Raw 346-feat) [31.85%]",
         "file": "crossdomain_stage1_ml_raw.joblib",
         "kind": "ml_raw_joblib",
-        "group": "Bậc 1 — Raw Baseline",
-        "desc": "HistGB trên 346 đặc trưng thô (không qua xử lý ảnh)",
+        "group": "Bậc 1a — Raw ML Baseline",
+        "desc": "31.85% Acc | 23.89% F1 | Không xử lý ảnh",
         "default": True,
-        "priority": 6,
-    },
-    # --- Bộ Multi-source cũ (fallback khi chưa tải trọng số Cross-Domain 4 bậc) ---
-    {
-        "id": "resnet50_cbam_ms_adaptive",
-        "label": "ResNet50+CBAM (Multi-source Adaptive)",
-        "file": "resnet50_cbam_multisource_adaptive.pth",
-        "kind": "dl",
-        "group": "Multi-source DL",
-        "desc": "99.38% Acc | 99.13% F1",
-        "default": True,
-        "priority": 11,
-    },
-    {
-        "id": "resnet50_ms_raw",
-        "label": "ResNet50 (Multi-source Raw)",
-        "file": "resnet50_multisource_raw.pth",
-        "kind": "dl",
-        "group": "Multi-source DL",
-        "desc": "99.33% Acc | Ảnh gốc đa nguồn",
-        "default": True,
-        "priority": 12,
-    },
-    {
-        "id": "mobilenetv2_ms_adaptive",
-        "label": "MobileNetV2 (Multi-source Adaptive)",
-        "file": "mobilenetv2_multisource_adaptive.pth",
-        "kind": "dl",
-        "group": "Multi-source DL",
-        "desc": "99.17% Acc | Nhanh trên CPU",
-        "default": True,
-        "priority": 13,
-    },
-    {
-        "id": "histgb_1_4_ms",
-        "label": "Improved 1.4 HistGB (Multi-source 418-feat)",
-        "file": "improved_1_4_multisource_histgb.joblib",
-        "kind": "histgb",
-        "group": "Improved 1.4 ML",
-        "desc": "93.56% Acc | 418 đặc trưng Huyết học",
-        "default": True,
-        "priority": 14,
-    },
-    {
-        "id": "resnet50_ms_adaptive",
-        "label": "ResNet50 (Multi-source Adaptive)",
-        "file": "resnet50_multisource_adaptive.pth",
-        "kind": "dl",
-        "group": "Multi-source DL",
-        "desc": "99.12% Acc | ResNet50 chuẩn hóa đa nguồn",
-        "default": False,
-        "priority": 15,
-    },
-    {
-        "id": "mobilenetv2_ms_raw",
-        "label": "MobileNetV2 (Multi-source Raw)",
-        "file": "mobilenetv2_multisource_raw.pth",
-        "kind": "dl",
-        "group": "Multi-source DL",
-        "desc": "99.15% Acc | Ảnh gốc đa nguồn",
-        "default": False,
-        "priority": 16,
+        "priority": 4,
     },
 ]
 
@@ -495,6 +417,56 @@ def run_visual_pipeline(
     """Chạy tuần tự từng bước xử lý ảnh theo chế độ đã chọn, trả về danh sách ảnh trung gian + chỉ số."""
     h0, w0 = img_bgr.shape[:2]
 
+    if pipeline_mode == "physics_dip_v2":
+        cleaned_full, bmask_full = auto_clean_borders(img_bgr)
+        valid_full = cv2.bitwise_not(bmask_full)
+        wb_full = plasma_white_balance(cleaned_full, strength=color_strength, valid_mask=valid_full)
+        sharp_full = gentle_unsharp_mask(wb_full, sigma=1.0, amount=0.35)
+        phys_224 = extract_physics_dip_cnn_img(img_bgr, out_size=224, wb_strength=color_strength, sharpen_amount=0.35)
+
+        # Nhánh phân đoạn Song vùng (Mục 1.4) trên ảnh Plasma-WB 240px để trích 418 đặc trưng & đo KPI
+        wb_240 = standardize_resolution(wb_full, short_side=240)
+        _, bmask_240 = auto_clean_borders(standardize_resolution(img_bgr, short_side=240))
+        denoised_240 = denoise_image(wb_240, method=denoise_method)
+        enh_240 = apply_clahe_lab(denoised_240, clip_limit=clip_limit)
+        seg_dz = segment_wbc_dual_zone(enh_240, border_mask=bmask_240)
+        dual_vis = draw_dual_zone_overlay(wb_240, seg_dz)
+        roi_160, _ = extract_fixed_scale_roi_v2(enh_240, seg_dz["centroid"], crop_size=160)
+        v1_ref_roi = extract_adaptive_cnn_roi(img_bgr, ref_stats=ref_stats, crop_size=224, light_clahe=True, color_strength=color_strength)
+        enh_metrics = compute_enhancement_metrics(img_bgr, sharp_full, valid_mask=valid_full)
+        nuc_ratio = float(np.count_nonzero(seg_dz["nucleus_mask"])) / max(1, wb_240.shape[0] * wb_240.shape[1]) * 100.0
+
+        steps = [
+            ("1. Ảnh gốc đầu vào", bgr_to_rgb(img_bgr), f"{w0}×{h0} px"),
+            ("2. Auto Border Clean", bgr_to_rgb(cleaned_full), "2 ngưỡng trễ (0% chạm ảnh sạch)"),
+            ("3. Beer–Lambert Plasma WB", bgr_to_rgb(wb_full), f"strength={color_strength:.2f} (đồng bộ đèn)"),
+            ("4. Gentle Unsharp Mask", bgr_to_rgb(sharp_full), "Làm nét vi hạt, không tối nền"),
+            ("5. Physics-DIP CNN (224×224)", bgr_to_rgb(phys_224), "Đầu vào v2 (93.11% Acc)"),
+            ("6. Bản đồ nhân tím (HSV+LAB)", seg_dz["purple_map"], "Tách nhân cho nhánh 418-feat"),
+            ("7. Mặt nạ nhân sạch", seg_dz["nucleus_mask"], f"Otsu T*={seg_dz['otsu_thresh']:.0f}"),
+            ("8. Phân đoạn Song vùng", bgr_to_rgb(dual_vis), f"Lobes: {seg_dz['contour_lobes']} / WS: {seg_dz['watershed_lobes']}"),
+            ("9. Fixed-Scale ROI (160×160)", bgr_to_rgb(roi_160), "Cho 418 đặc trưng Đức"),
+            ("10. Đối chiếu v1 (Reinhard+CLAHE)", bgr_to_rgb(v1_ref_roi), "Bản cũ bị tối nền Monocyte"),
+        ]
+        stats = {
+            "Kích thước gốc": f"{w0} × {h0}",
+            "Masked PSNR": f"{enh_metrics['psnr_valid_db']:.2f} dB",
+            "Masked SSIM": f"{enh_metrics['ssim_valid']:.4f}",
+            "Entropy Gain": f"{enh_metrics['entropy_gain']:+.3f} bits",
+            "RMS Contrast": f"{enh_metrics['rms_contrast_gain']:+.2f}",
+            "Số thùy nhân": f"{seg_dz['contour_lobes']} (WS: {seg_dz['watershed_lobes']})",
+            "Diện tích nhân": f"{nuc_ratio:.1f}% khung",
+            "Ngưỡng Otsu": f"T* = {seg_dz['otsu_thresh']:.0f}",
+        }
+        return {
+            "steps": steps,
+            "stats": stats,
+            "preview_overlay": dual_vis,
+            "enhanced": sharp_full,
+            "cnn_input_bgr": phys_224,
+            "ml_input_bgr": wb_240,
+        }
+
     if pipeline_mode == "adaptive":
         resized = standardize_resolution(img_bgr, short_side=240)
         cleaned, border_mask = auto_clean_borders(resized)
@@ -664,7 +636,7 @@ def run_selected_models(
                 mode=eff_mode,
                 device=device,
                 ref_stats=ref_stats,
-                use_tta=(use_tta and (mode in ("adaptive", "hybrid_adaptive") or override_cnn_bgr is not None)),
+                use_tta=(use_tta and (mode in ("physics_dip", "hybrid_physics", "adaptive", "hybrid_adaptive") or override_cnn_bgr is not None)),
                 color_strength=color_strength,
             )
             ms = (time.perf_counter() - t0) * 1000.0
@@ -691,11 +663,16 @@ def run_selected_models(
             bundle = load_histgb_cached(p)
             clf = bundle["model"]
             classes = bundle.get("classes", WBC_CLASSES)
-            m_ref = bundle.get("ref_stats", ref_stats)
             if override_ml_bgr is not None:
                 std_img = override_ml_bgr
                 disp_mode = f"override ({override_label}) + 418-feat"
+            elif bundle.get("mode") == "plasma_wb":
+                resized = standardize_resolution(img_bgr, short_side=240)
+                cleaned, bmask = auto_clean_borders(resized)
+                std_img = plasma_white_balance(cleaned, strength=color_strength, valid_mask=cv2.bitwise_not(bmask))
+                disp_mode = "plasma_wb + 418-feat"
             else:
+                m_ref = bundle.get("ref_stats", ref_stats)
                 std_img, _ = adaptive_standardize_image(
                     img_bgr, ref_stats=m_ref, short_side=240, color_strength=color_strength
                 )
@@ -951,7 +928,8 @@ def render_analysis_view(
 
     # ---------------- Section 2: Step-by-Step Image Processing Pipeline ----------------
     pipe_title_map = {
-        "adaptive": "Adaptive Multi-source Pipeline (Đồng bộ BCCD + PBC + Raabin)",
+        "physics_dip_v2": "Physics-Based DIP v2 (Beer–Lambert Plasma WB + Gentle Unsharp — 93.11% Acc)",
+        "adaptive": "Adaptive v1 (Global Reinhard + Light CLAHE 1.5 — Đối chứng)",
         "improved_1_4": "Pipeline Cải tiến Mục 1.4 (Khử góc đen + Phân đoạn Song vùng)",
         "classic_1_3": "Pipeline Gốc Mục 1.3 (Bilateral + CLAHE + Watershed)",
     }
@@ -998,149 +976,140 @@ def render_analysis_view(
 # ---------------------------------------------------------------------------
 def render_benchmark_tab():
     out_dir = PROJECT_ROOT / "outputs"
+    fig_root = out_dir / "figures"
 
+    # ---------------- 1. Lộ trình Tiến hóa Toàn đề tài ----------------
+    st.markdown(
+        '<div class="section-heading">1. Lộ trình Tiến hóa Toàn đề tài (Từ SVM/RF & BCCD → Cross-Domain v1 → Chốt v2 93.11%)</div>',
+        unsafe_allow_html=True,
+    )
+    evo_rows = [
+        {"Giai đoạn": "GĐ 1 — Học máy truyền thống (SVM / RF trên BCCD)", "Dữ liệu": "Kaggle BCCD (348 tế bào gốc xoay)", "Kết quả chính": "40.5% (Raw) → 68.9% (DIP)", "Nhận xét & Quyết định": "Đặc trưng thủ công truyền thống còn hạn chế → chuyển sang Deep Learning."},
+        {"Giai đoạn": "GĐ 2 — Deep Learning ban đầu trên BCCD", "Dữ liệu": "Kaggle BCCD (12,444 ảnh xoay)", "Kết quả chính": "88.5% – 89.9% (MobileNetV2 / ResNet50)", "Nhận xét & Quyết định": "Tập ít tế bào gốc + nhiễu nhãn nên chưa phát huy sức mạnh CNN → mở rộng thêm dữ liệu."},
+        {"Giai đoạn": "GĐ 3 — Cross-Domain v1 (Reinhard toàn khung + CLAHE + ROI)", "Dữ liệu": "Train: PBC+Raabin (25,412) → Test: Matek (14,743)", "Kết quả chính": "88.03% Acc / 83.74% F1 (thấp hơn Raw)", "Nhận xét & Quyết định": "Tách riêng bệnh viện giúp đánh giá khách quan; phát hiện CLAHE + Reinhard toàn khung làm tối bào tương Monocyte."},
+        {"Giai đoạn": "GĐ 4 — Cross-Domain v2 (Beer–Lambert Plasma WB + Unsharp + CBAM) ★", "Dữ liệu": "Train: PBC+Raabin (25,412) → Test: Matek (14,743)", "Kết quả chính": "93.11% Acc / 90.09% F1 (Vượt Raw trên cả 4/4 lớp!)", "Nhận xét & Quyết định": "Khắc phục hoàn toàn lỗi v1 (+5.08% Acc / +6.35% F1), chứng minh rõ hiệu quả Xử lý ảnh → CHỐT LÀM ỨNG DỤNG."},
+    ]
+    st.dataframe(pd.DataFrame(evo_rows), width="stretch", hide_index=True)
+    evo_fig = fig_root / "03_classification" / "research_evolution_summary.png"
+    if evo_fig.exists():
+        st.image(str(evo_fig), caption="Tổng quan Lộ trình Tiến hóa Giải pháp qua 4 Giai đoạn (300 DPI)", width="stretch")
+
+    # ---------------- 2. Kết quả 4 Mô hình Chốt Cross-Domain v2 ----------------
     cd_p = out_dir / "colab_crossdomain_4stages_metrics.json"
     if cd_p.exists():
         st.markdown(
-            '<div class="section-heading">1. Bảng Đối sánh 4 Bậc Chéo Bệnh viện (Train: PBC + Raabin → Unseen Test: Matek Munich AML-LMU, 14,743 ảnh)</div>',
+            '<div class="section-heading">2. Kết quả 4 Mô hình Chốt Cross-Domain v2 (Unseen Test: Matek AML-LMU, 14,743 ảnh)</div>',
             unsafe_allow_html=True,
         )
         cd_data = json.loads(cd_p.read_text(encoding="utf-8"))
         cd_rows = []
         for _, m in cd_data.items():
+            f1_c = m.get("per_class_f1", {})
             cd_rows.append(
                 {
-                    "Bậc / Mô hình": m.get("stage", "-"),
-                    "Val Acc PBC+Raabin (%)": round((m.get("val_accuracy_pbc_raabin") or 0) * 100, 2),
-                    "Unseen Matek Acc (%)": round(m.get("matek_test_accuracy", 0) * 100, 2),
-                    "Unseen Matek Precision (%)": round(m.get("matek_precision_macro", 0) * 100, 2),
-                    "Unseen Matek Recall (%)": round(m.get("matek_recall_macro", 0) * 100, 2),
-                    "Unseen Matek Macro-F1 (%)": round(m.get("matek_f1_macro", 0) * 100, 2),
+                    "Mô hình / Bậc": m.get("stage", "-"),
+                    "Val PBC+Raabin (%)": round((m.get("val_accuracy_pbc_raabin") or 0) * 100, 2),
+                    "Matek Acc (%)": round(m.get("matek_test_accuracy", 0) * 100, 2),
+                    "Matek Macro-F1 (%)": round(m.get("matek_f1_macro", 0) * 100, 2),
+                    "Macro-Recall (%)": round(m.get("matek_recall_macro", 0) * 100, 2),
+                    "EOS F1": round(f1_c.get("EOSINOPHIL", 0) * 100, 2),
+                    "LYT F1": round(f1_c.get("LYMPHOCYTE", 0) * 100, 2),
+                    "MON F1": round(f1_c.get("MONOCYTE", 0) * 100, 2),
+                    "NEU F1": round(f1_c.get("NEUTROPHIL", 0) * 100, 2),
                 }
             )
         st.dataframe(pd.DataFrame(cd_rows), width="stretch", hide_index=True)
 
-    st.markdown('<div class="section-heading">2. Bảng kết quả Thực nghiệm Đa nguồn trước đó</div>', unsafe_allow_html=True)
-    ms_rows = []
-    per_src_rows = []
+        c_prog, c_cm = st.columns([1.05, 1.0])
+        p_prog = fig_root / "03_classification" / "crossdomain_4stages_progression.png"
+        p_cm = fig_root / "03_classification" / "crossdomain_4stages_confusion_matrices.png"
+        if p_prog.exists():
+            c_prog.image(str(p_prog), caption="Biểu đồ đối sánh 4 mô hình chốt trên Unseen Matek (14,743 ảnh)", width="stretch")
+        if p_cm.exists():
+            c_cm.image(str(p_cm), caption="Ma trận nhầm lẫn 2×2 cho đúng 4 mô hình chốt (v2)", width="stretch")
 
-    ms_cnn_p = out_dir / "colab_multisource_metrics.json"
-    if ms_cnn_p.exists():
-        data = json.loads(ms_cnn_p.read_text(encoding="utf-8"))
-        for name, m in data.items():
-            ms_rows.append(
-                {
-                    "Mô hình": name,
-                    "Test Accuracy (%)": round(m.get("test_accuracy", 0) * 100, 2),
-                    "Macro Precision (%)": round(m.get("test_precision_macro", 0) * 100, 2),
-                    "Macro Recall (%)": round(m.get("test_recall_macro", 0) * 100, 2),
-                    "Macro F1 (%)": round(m.get("test_f1_macro", 0) * 100, 2),
-                }
-            )
-            ps = m.get("per_source", {})
-            per_src_rows.append(
-                {
-                    "Mô hình": name,
-                    "BCCD Acc (%)": round(ps.get("BCCD", {}).get("accuracy", 0) * 100, 2),
-                    "PBC Acc (%)": round(ps.get("PBC", {}).get("accuracy", 0) * 100, 2),
-                    "Raabin Acc (%)": round(ps.get("Raabin", {}).get("accuracy", 0) * 100, 2),
-                    "Tổng Macro-F1 (%)": round(m.get("test_f1_macro", 0) * 100, 2),
-                }
-            )
+    # ---------------- 3. Đối chiếu v1 vs v2 ----------------
+    v1_p = out_dir / "colab_crossdomain_4stages_metrics_v1.json"
+    if v1_p.exists() and cd_p.exists():
+        st.markdown(
+            '<div class="section-heading">3. Minh chứng Hiệu quả Cải tiến Phép biến đổi: Lần 1 (v1) vs Lần 2 (v2)</div>',
+            unsafe_allow_html=True,
+        )
+        v1_data = json.loads(v1_p.read_text(encoding="utf-8"))
+        v2_data = json.loads(cd_p.read_text(encoding="utf-8"))
+        pairs = [
+            ("Bậc 2 — Tham chiếu (Basic DIP → Physics-DIP)", "stage2_resnet50_basic_dip", "stage2_resnet50_physics_dip"),
+            ("Bậc 3b — Chốt ứng dụng (ResNet50+CBAM + TTA)", "stage3_resnet50_cbam_adaptive", "stage3_resnet50_cbam_physics"),
+        ]
+        comp_rows = []
+        for title, k1, k2 in pairs:
+            if k1 in v1_data and k2 in v2_data:
+                a1, a2 = v1_data[k1]["matek_test_accuracy"] * 100, v2_data[k2]["matek_test_accuracy"] * 100
+                f1, f2 = v1_data[k1]["matek_f1_macro"] * 100, v2_data[k2]["matek_f1_macro"] * 100
+                comp_rows.append(
+                    {
+                        "Bậc so sánh": title,
+                        "v1 Acc (Reinhard+CLAHE)": f"{a1:.2f}%",
+                        "v2 Acc (Beer–Lambert WB)": f"{a2:.2f}%",
+                        "Tăng trưởng Acc": f"{a2 - a1:+.2f}%",
+                        "v1 Macro-F1": f"{f1:.2f}%",
+                        "v2 Macro-F1": f"{f2:.2f}%",
+                        "Tăng trưởng F1": f"{f2 - f1:+.2f}%",
+                    }
+                )
+        if comp_rows:
+            st.dataframe(pd.DataFrame(comp_rows), width="stretch", hide_index=True)
 
-    ms_14_p = out_dir / "colab_improved_1_4_multisource_metrics.json"
-    if ms_14_p.exists():
-        data = json.loads(ms_14_p.read_text(encoding="utf-8"))
-        for name, m in data.items():
-            ms_rows.append(
-                {
-                    "Mô hình": name,
-                    "Test Accuracy (%)": round(m.get("test_accuracy", 0) * 100, 2),
-                    "Macro Precision (%)": "-",
-                    "Macro Recall (%)": "-",
-                    "Macro F1 (%)": round(m.get("test_f1_macro", 0) * 100, 2),
-                }
-            )
-            ps = m.get("per_source", {})
-            per_src_rows.append(
-                {
-                    "Mô hình": name,
-                    "BCCD Acc (%)": round(ps.get("BCCD", {}).get("accuracy", 0) * 100, 2),
-                    "PBC Acc (%)": round(ps.get("PBC", {}).get("accuracy", 0) * 100, 2),
-                    "Raabin Acc (%)": round(ps.get("Raabin", {}).get("accuracy", 0) * 100, 2),
-                    "Tổng Macro-F1 (%)": round(m.get("test_f1_macro", 0) * 100, 2),
-                }
-            )
+        c_v12, c_wb = st.columns([1.1, 1.0])
+        p_v12 = fig_root / "03_classification" / "crossdomain_v1_vs_v2_comparison.png"
+        p_wb = fig_root / "02_preprocessing" / "crossdomain_adaptive_standardization.png"
+        if p_v12.exists():
+            c_v12.image(str(p_v12), caption="So sánh trực tiếp v1 (Reinhard+CLAHE) vs v2 (Beer–Lambert WB)", width="stretch")
+        if p_wb.exists():
+            c_wb.image(str(p_wb), caption="Minh họa đồng bộ quang học Beer–Lambert trên 3 bệnh viện (PBC, Raabin, Matek)", width="stretch")
 
-    if ms_rows:
-        c1, c2 = st.columns(2)
-        with c1:
-            st.caption("Tổng hợp Accuracy & Macro-F1 đa nguồn")
-            st.dataframe(pd.DataFrame(ms_rows), width="stretch", hide_index=True)
-        with c2:
-            st.caption("Chi tiết Độ chính xác phân tách theo từng bệnh viện / bộ dữ liệu")
-            st.dataframe(pd.DataFrame(per_src_rows), width="stretch", hide_index=True)
-
-    st.markdown('<div class="section-heading">2. Bảng kết quả Thực nghiệm Tập chuẩn Kaggle Blood Cells (Main)</div>', unsafe_allow_html=True)
-    main_rows = []
-    for fname, group in [
-        ("baseline_ml_metrics.json", "Baseline ML"),
-        ("colab_wbc_metrics.json", "Deep Learning (Colab)"),
-    ]:
+    # ---------------- 4. Minh chứng Giai đoạn đầu trên BCCD (SVM/RF & CNN) ----------------
+    st.markdown(
+        '<div class="section-heading">4. Minh chứng Giai đoạn đầu trên Tập ít dữ liệu BCCD (SVM/RF truyền thống & CNN BCCD)</div>',
+        unsafe_allow_html=True,
+    )
+    bccd_rows = []
+    for fname, grp in [("baseline_ml_metrics.json", "Học máy truyền thống (BCCD)"), ("colab_wbc_metrics.json", "Deep Learning CNN (BCCD)")]:
         p = out_dir / fname
         if p.exists():
-            data = json.loads(p.read_text(encoding="utf-8"))
-            for model_name, m in data.items():
-                main_rows.append(
+            d = json.loads(p.read_text(encoding="utf-8"))
+            for mname, m in d.items():
+                bccd_rows.append(
                     {
-                        "Nhóm": group,
-                        "Mô hình": model_name,
-                        "Accuracy (%)": round(m.get("accuracy", 0) * 100, 2),
+                        "Nhóm giai đoạn đầu": grp,
+                        "Mô hình": mname,
+                        "Test Accuracy (%)": round(m.get("accuracy", 0) * 100, 2),
                         "Precision (%)": round(m.get("precision_macro", 0) * 100, 2),
                         "Recall (%)": round(m.get("recall_macro", 0) * 100, 2),
                         "Macro-F1 (%)": round(m.get("f1_macro", 0) * 100, 2),
-                        "Latency (ms)": m.get("inference_ms_per_sample", "-"),
                     }
                 )
-    if main_rows:
-        st.dataframe(pd.DataFrame(main_rows), width="stretch", hide_index=True)
+    if bccd_rows:
+        c_tbl, c_fig = st.columns([1.05, 1.1])
+        with c_tbl:
+            st.dataframe(pd.DataFrame(bccd_rows), width="stretch", hide_index=True)
+        with c_fig:
+            p_bccd = fig_root / "03_classification" / "bccd_baseline_vs_dl_summary.png"
+            if p_bccd.exists():
+                st.image(str(p_bccd), caption="Biểu đồ minh chứng ML truyền thống & CNN trên tập BCCD ít tế bào gốc", width="stretch")
 
-    st.markdown('<div class="section-heading">3. Thư viện Hình minh họa 300 DPI phục vụ Báo cáo</div>', unsafe_allow_html=True)
-    fig_root = out_dir / "figures"
-    gallery_groups = {
-        "Cross-Domain 4 Bậc (PBC + Raabin → Matek AML-LMU)": [
-            fig_root / "01_eda" / "crossdomain_distribution.png",
-            fig_root / "01_eda" / "crossdomain_domain_comparison.png",
-            fig_root / "02_preprocessing" / "crossdomain_adaptive_standardization.png",
-            fig_root / "03_classification" / "crossdomain_4stages_progression.png",
-            fig_root / "03_classification" / "crossdomain_4stages_confusion_matrices.png",
-        ],
-        "EDA Đa nguồn & Chuẩn hóa (Bản trước)": [
-            fig_root / "01_eda" / "multisource_distribution.png",
-            fig_root / "01_eda" / "multisource_domain_comparison.png",
-            fig_root / "02_preprocessing" / "multisource_adaptive_standardization.png",
-            fig_root / "02_preprocessing" / "overall_pipeline_architecture.png",
-        ],
-        "Ma trận nhầm lẫn & Grad-CAM": [
-            fig_root / "03_classification" / "multisource_cnn_confusion_matrices.png",
-            fig_root / "03_classification" / "colab_wbc_confusion_matrices.png",
-            fig_root / "03_classification" / "gradcam_resnet50_fixed_roi.png",
-        ],
-        "Cải tiến Mục 1.4 & Đánh giá Mục 2.2 / 2.3": sorted((fig_root / "05_improvements").glob("*.png"))
-        + sorted((fig_root / "06_evaluation_2_2").glob("*.png"))[:4]
-        + sorted((fig_root / "07_error_analysis_2_3").glob("*.png"))[:2],
-    }
-
-    sel_grp = st.selectbox("Chọn nhóm hình minh họa:", list(gallery_groups.keys()))
-    valid_imgs = [p for p in gallery_groups[sel_grp] if p.exists()]
-    if valid_imgs:
-        for i in range(0, len(valid_imgs), 2):
-            pair = valid_imgs[i : i + 2]
-            cols = st.columns(len(pair))
-            for c, img_p in zip(cols, pair):
-                c.image(str(img_p), caption=img_p.name, width="stretch")
-    else:
-        st.info("Chưa tìm thấy hình minh họa trong nhóm này.")
+    # ---------------- 5. Thư viện Hình EDA 3 Bệnh viện & Sơ đồ Pipeline ----------------
+    st.markdown('<div class="section-heading">5. Thư viện Hình EDA 3 Bệnh viện & Sơ đồ Pipeline (300 DPI)</div>', unsafe_allow_html=True)
+    eda_imgs = [
+        fig_root / "01_eda" / "crossdomain_distribution.png",
+        fig_root / "01_eda" / "crossdomain_domain_comparison.png",
+        fig_root / "02_preprocessing" / "overall_pipeline_architecture.png",
+    ]
+    valid_eda = [p for p in eda_imgs if p.exists()]
+    if valid_eda:
+        cols = st.columns(len(valid_eda))
+        for c, img_p in zip(cols, valid_eda):
+            c.image(str(img_p), caption=img_p.name, width="stretch")
 
 
 # ---------------------------------------------------------------------------
@@ -1158,13 +1127,13 @@ def main():
     device_lbl = "CUDA GPU" if (TORCH_AVAILABLE and torch.cuda.is_available()) else "CPU"
 
     if has_cd:
-        banner_title = "🔬 WBC Hematology AI — Cross-Domain 4 Bậc (PBC + Raabin → Matek AML-LMU)"
+        banner_title = "🔬 WBC Hematology AI — Cross-Domain v2 (PBC + Raabin → Matek AML-LMU • 93.11% Acc)"
         banner_sub = (
-            f"Huấn luyện trên <b>PBC Barcelona + Raabin-WBC (25,412 ảnh)</b>, kiểm thử chéo bệnh viện trên "
-            f"<b>Matek / Munich AML-LMU (14,743 ảnh)</b> với thang đối sánh 4 bậc từ <b>Raw → Basic DIP → Adaptive CBAM → Hybrid CBAM + 418 đặc trưng Đức</b>."
+            "Huấn luyện trên <b>PBC Barcelona + Raabin-WBC (25,412 ảnh)</b>, kiểm thử độc lập trên "
+            "<b>Matek / Munich AML-LMU (14,743 ảnh)</b> — Đối sánh trực tiếp <b>4 mô hình chốt (1a ML Raw → 1b ResNet50 Raw → 2 Physics-DIP → 3b ResNet50+CBAM 93.11% ★)</b>."
         )
-        pill_brain = f"Cross-Domain 4 Bậc: {len(cd_models)} models"
-        pill_src = "Train: PBC + Raabin | Test: Matek LMU"
+        pill_brain = f"4 Mô hình Chốt v2 (Max 93.11% Acc / 90.09% F1)"
+        pill_src = "Train: PBC + Raabin | Unseen Test: Matek LMU"
     else:
         banner_title = "🔬 WBC Hematology AI — Cross-Domain & Multi-source"
         banner_sub = (
@@ -1196,7 +1165,8 @@ def main():
         pipe_choice = st.selectbox(
             "Pipeline hiển thị từng bước:",
             [
-                ("adaptive", "Adaptive Multi-source (Khuyên dùng)"),
+                ("physics_dip_v2", "Physics-Based DIP v2 — Beer–Lambert WB (Mặc định)"),
+                ("adaptive", "Adaptive v1 — Reinhard + CLAHE (Đối chứng)"),
                 ("improved_1_4", "Cải tiến Mục 1.4 (Dual-Zone)"),
                 ("classic_1_3", "Gốc Mục 1.3 (Watershed)"),
             ],
@@ -1205,56 +1175,44 @@ def main():
         )[0]
 
         denoise_method = st.selectbox(
-            "Bộ lọc khử nhiễu:",
+            "Bộ lọc khử nhiễu (nhánh phân đoạn):",
             ["bilateral", "gaussian", "median", "none"],
             index=0,
         )
-        clip_limit = st.slider("CLAHE clipLimit (kênh L*)", 1.0, 5.0, 2.0, 0.1)
+        clip_limit = st.slider("CLAHE clipLimit (nhánh phân đoạn)", 1.0, 5.0, 2.0, 0.1)
         color_strength = st.slider(
-            "Cường độ chuẩn hóa màu Reinhard",
+            "Cường độ chuẩn hóa nguồn sáng (Beer–Lambert WB)",
             0.0,
             1.0,
             0.85,
             0.05,
-            help="Đồng bộ tông màu thuốc nhuộm Giemsa/Wright giữa nhiều nguồn kính hiển vi (CIE-Lab).",
+            help="Đồng bộ ánh sáng nền huyết tương giữa các bệnh viện theo định luật Beer–Lambert mà bảo toàn màu bào tương Monocyte.",
         )
-        use_tta = st.toggle("Bật TTA (3× Flip) cho Adaptive CNN", value=True)
+        use_tta = st.toggle("Bật TTA (3× Flip) cho Physics-DIP CNN", value=True)
         apply_pipe_to_models = st.toggle(
             "Áp dụng Pipeline & tham số trên vào đầu vào Mô hình",
             value=False,
             help=(
-                "Mặc định (Tắt): mỗi mô hình dùng đúng chế độ tiền xử lý lúc huấn luyện (adaptive/raw) để đạt 99.38% Acc. "
+                "Mặc định (Tắt): mỗi mô hình dùng đúng chế độ tiền xử lý lúc huấn luyện (physics_dip/raw) để đạt 93.11% Acc trên Matek. "
                 "Khi Bật: ép toàn bộ mô hình nhận trực tiếp ảnh đầu ra của Pipeline/Denoise/CLAHE đang chọn ở trên để kiểm chứng tác động lên độ tin cậy."
             ),
         )
         if not apply_pipe_to_models:
-            st.caption("ℹ️ Mặc định: đổi *Pipeline / Khử nhiễu / CLAHE* sẽ cập nhật 10 ảnh Mục 2; kéo *Reinhard* hoặc bật công tắc trên sẽ tác động trực tiếp vào độ tin cậy dự đoán.")
+            st.caption("ℹ️ Mặc định: đổi *Pipeline / Khử nhiễu / CLAHE* sẽ cập nhật 10 ảnh Mục 2; kéo *Beer–Lambert WB* hoặc bật công tắc trên sẽ tác động trực tiếp vào độ tin cậy dự đoán.")
 
         st.divider()
         st.header("🧠 Chọn Mô hình Đối sánh")
         all_labels = [m["label"] for m in available_models]
-        if has_cd:
-            default_labels = [m["label"] for m in cd_models]
-            preset_opts = [
-                "Trọn bộ 4 Bậc Cross-Domain (Mặc định)",
-                "Tất cả mô hình khả dụng",
-                "Tùy chọn thủ công",
-            ]
-        else:
-            default_labels = [m["label"] for m in available_models if m["default"]] or all_labels[:4]
-            preset_opts = [
-                "Top 4 Multi-source (Mặc định)",
-                "Trọn bộ mô hình khả dụng",
-                "Tùy chọn thủ công",
-            ]
+        default_labels = [m["label"] for m in cd_models] if has_cd else all_labels
+        preset_opts = [
+            "Trọn bộ 4 Mô hình Chốt (Mặc định)",
+            "Tùy chọn thủ công",
+        ]
 
         preset = st.radio("Bộ chọn nhanh:", preset_opts, index=0)
         if preset == preset_opts[0]:
             selected_labels = default_labels
-            st.caption(f"Đang dùng **{len(selected_labels)}** mô hình mặc định.")
-        elif preset == preset_opts[1]:
-            selected_labels = all_labels
-            st.caption(f"Đang chạy toàn bộ **{len(all_labels)}** mô hình khả dụng.")
+            st.caption(f"Đang đối sánh đủ **{len(selected_labels)}** mô hình chốt (1a, 1b, 2, 3b).")
         else:
             selected_labels = st.multiselect(
                 "Chọn mô hình đối sánh:",
