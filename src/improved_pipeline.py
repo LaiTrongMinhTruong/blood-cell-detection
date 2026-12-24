@@ -51,8 +51,9 @@ def imread_unicode(path: str) -> np.ndarray:
 
 def resolve_split_dataframe(project_root: Path, split_csv: str) -> pd.DataFrame:
     """
-    Đọc file CSV chia tập chuẩn của nhóm (data/processed/{train,val,test}.csv)
-    và ánh xạ đường dẫn sang máy cục bộ mà KHÔNG chỉnh sửa file CSV gốc của nhóm.
+    Đọc file CSV chia tập chuẩn (train.csv hoặc multisource_train.csv).
+    Ưu tiên dùng trực tiếp `filepath` nếu tệp tồn tại trên máy hiện tại (hỗ trợ đa nguồn & Colab);
+    nếu không tồn tại thì tự động ánh xạ về `data/raw/blood-cells/<original_split>/<label>/<fname>`.
     """
     csv_path = project_root / "data" / "processed" / split_csv
     df = pd.read_csv(csv_path)
@@ -60,8 +61,12 @@ def resolve_split_dataframe(project_root: Path, split_csv: str) -> pd.DataFrame:
 
     resolved_paths = []
     for _, row in df.iterrows():
-        orig = str(row["filepath"]).replace("\\", "/")
-        fname = orig.split("/")[-1]
+        orig = str(row["filepath"])
+        if Path(orig).exists():
+            resolved_paths.append(orig)
+            continue
+        norm_orig = orig.replace("\\", "/")
+        fname = norm_orig.split("/")[-1]
         split_name = str(row["original_split"])
         label = str(row["label"])
         resolved_paths.append(str(raw_root / split_name / label / fname))
@@ -91,40 +96,69 @@ def collect_test_simple_dataframe(project_root: Path) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def detect_black_rotation_border(img_bgr: np.ndarray, v_thresh: int = 25) -> np.ndarray:
+def detect_black_rotation_border(
+    img_bgr: np.ndarray,
+    v_thresh: int = 55,
+    v_fringe: int = 135,
+) -> np.ndarray:
     """
-    Phát hiện chính xác vùng viền đen tam giác do xoay ảnh (chỉ lấy các thành phần tối
-    tiếp giáp với biên ngoài của khung ảnh, tuyệt đối không xóa nhầm nhân tối ở giữa ảnh).
+    Phát hiện chính xác vùng viền đen / tối góc do xoay ảnh hoặc tối góc kính hiển vi
+    bằng thuật toán 2 ngưỡng trễ (chỉ lấy các thành phần tối tiếp giáp biên ngoài,
+    tuyệt đối không xóa nhầm nhân tối ở giữa ảnh).
     """
     hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
-    dark = (hsv[:, :, 2] <= v_thresh).astype(np.uint8)
-    h, w = dark.shape
+    h_ch, s_ch, v_ch = cv2.split(hsv)
+    h, w = v_ch.shape
+
+    purple_nuc = (h_ch >= 95) & (h_ch <= 168) & (s_ch >= 85) & (v_ch >= 40)
+    dark = ((v_ch <= v_thresh) & (~purple_nuc)).astype(np.uint8)
 
     num_labels, labels = cv2.connectedComponents(dark, connectivity=8)
-    border_mask = np.zeros((h, w), dtype=np.uint8)
+    seed_mask = np.zeros((h, w), dtype=np.uint8)
 
     if num_labels > 1:
+        m = min(2, h - 1, w - 1)
         border_ids = set(
             np.concatenate([
-                labels[0, :],
-                labels[h - 1, :],
-                labels[:, 0],
-                labels[:, w - 1],
+                labels[:m, :].ravel(),
+                labels[h - m:, :].ravel(),
+                labels[:, :m].ravel(),
+                labels[:, w - m:].ravel(),
             ])
         )
         border_ids.discard(0)
-        if border_ids:
-            for bid in border_ids:
-                border_mask[labels == bid] = 255
-            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-            border_mask = cv2.dilate(border_mask, kernel, iterations=1)
+        for bid in border_ids:
+            comp = labels == bid
+            if np.count_nonzero(comp) >= 12:
+                seed_mask[comp] = 255
+
+    border_mask = np.zeros((h, w), dtype=np.uint8)
+    if np.any(seed_mask > 0):
+        band_size = max(19, int(round(min(h, w) * 0.08)) | 1)
+        band = cv2.dilate(
+            seed_mask,
+            cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (band_size, band_size)),
+            iterations=1,
+        )
+        non_purple_fringe = (v_ch <= v_fringe) & (~((h_ch >= 95) & (h_ch <= 168) & (s_ch >= 65)))
+        grown = np.where((seed_mask > 0) | ((band > 0) & non_purple_fringe), 255, 0).astype(np.uint8)
+
+        _, lbl2 = cv2.connectedComponents(grown, connectivity=8)
+        seed_lbls = set(lbl2[seed_mask > 0].ravel())
+        seed_lbls.discard(0)
+        for bid in seed_lbls:
+            border_mask[lbl2 == bid] = 255
+
+        k_morph = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+        border_mask = cv2.morphologyEx(border_mask, cv2.MORPH_CLOSE, k_morph)
+        border_mask = cv2.dilate(border_mask, k_morph, iterations=1)
 
     return border_mask
 
 
-def clean_rotation_borders(img_bgr: np.ndarray, v_thresh: int = 25):
+def clean_rotation_borders(img_bgr: np.ndarray, v_thresh: int = 55, v_fringe: int = 135):
     """Thay thế vùng viền đen xoay bằng màu nền huyết tương (phân vị thứ 75 trên vùng hợp lệ)."""
-    border_mask = detect_black_rotation_border(img_bgr, v_thresh=v_thresh)
+    border_mask = detect_black_rotation_border(img_bgr, v_thresh=v_thresh, v_fringe=v_fringe)
     valid_mask = cv2.bitwise_not(border_mask)
 
     cleaned = img_bgr.copy()
@@ -136,14 +170,29 @@ def clean_rotation_borders(img_bgr: np.ndarray, v_thresh: int = 25):
     return cleaned, border_mask
 
 
-def preprocess_improved(img_bgr: np.ndarray, clip_limit: float = 2.0):
+def preprocess_improved(
+    img_bgr: np.ndarray,
+    clip_limit: float = 2.0,
+    standardize_domain: bool = False,
+    ref_stats: dict | None = None,
+):
     """
     Chuỗi Tiền xử lý Cải tiến Mục 1.4 (đúng thứ tự vật lý):
+      0. (Tùy chọn đa nguồn) Chuẩn hóa tỉ lệ không gian (short_side=240) + Reinhard Stain Normalization
       1. Khử viền đen xoay (tránh biên giả khi lọc và cân bằng lược đồ xám cục bộ)
       2. Lọc song phương Bilateral Filter (d=7, sigmaColor=50, sigmaSpace=50)
       3. Cân bằng tương phản cục bộ CLAHE trên riêng kênh L* (CIE-Lab, clipLimit=2.0, tile=8x8)
     """
-    cleaned, border_mask = clean_rotation_borders(img_bgr)
+    work_img = img_bgr
+    if standardize_domain:
+        from src.adaptive_preprocessing import standardize_resolution, reinhard_color_normalize
+        work_img = standardize_resolution(img_bgr, short_side=240)
+
+    cleaned, border_mask = clean_rotation_borders(work_img)
+    if standardize_domain:
+        valid_mask = cv2.bitwise_not(border_mask)
+        cleaned = reinhard_color_normalize(cleaned, ref_stats=ref_stats, valid_mask=valid_mask, strength=0.85)
+
     denoised = cv2.bilateralFilter(cleaned, d=7, sigmaColor=50, sigmaSpace=50)
     lab = cv2.cvtColor(denoised, cv2.COLOR_BGR2LAB)
     l_ch, a_ch, b_ch = cv2.split(lab)

@@ -36,12 +36,23 @@ from sklearn.metrics import (
 )
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 import torch.optim as optim
 from torch.utils.data import DataLoader, Dataset, TensorDataset
 import torchvision.models as models
 import torchvision.transforms as T
 from tqdm import tqdm
 
+from src.adaptive_preprocessing import (
+    DEFAULT_LAB_REF_STATS,
+    adaptive_standardize_image,
+    extract_adaptive_cnn_roi,
+    extract_basic_dip_roi,
+    extract_physics_dip_cnn_img,
+    plasma_white_balance,
+    standardize_resolution,
+    auto_clean_borders,
+)
 from src.image_pipeline import (
     apply_clahe_lab,
     denoise_image,
@@ -49,6 +60,7 @@ from src.image_pipeline import (
     extract_roi_and_contours,
     segment_wbc_nucleus,
 )
+from src.improved_pipeline import extract_improved_features
 
 
 WBC_CLASSES = ["EOSINOPHIL", "LYMPHOCYTE", "MONOCYTE", "NEUTROPHIL"]
@@ -58,8 +70,30 @@ IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]
 
 
-def preprocess_for_dl(img_bgr: np.ndarray, mode: str = "raw") -> np.ndarray:
-    """Chuẩn bị ảnh BGR theo chế độ: 'raw', 'clahe_roi', hoặc 'fixed_scale_roi'."""
+def load_reinhard_ref_stats(stats_path: Path | None = None) -> dict:
+    """Nạp thống kê chuẩn màu Reinhard (CIE-Lab) (ưu tiên file crossdomain, sau đó file multisource)."""
+    out_dir = Path(__file__).resolve().parent.parent / "outputs"
+    candidates = [stats_path] if stats_path is not None else [
+        out_dir / "reinhard_ref_stats_crossdomain.json",
+        out_dir / "reinhard_ref_stats.json",
+    ]
+    for p in candidates:
+        if p is not None and p.exists():
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            return {
+                "mean": np.array(raw["mean"], dtype=np.float32),
+                "std": np.array(raw["std"], dtype=np.float32),
+            }
+    return DEFAULT_LAB_REF_STATS
+
+
+def preprocess_for_dl(
+    img_bgr: np.ndarray,
+    mode: str = "raw",
+    ref_stats: dict | None = None,
+    color_strength: float = 0.85,
+) -> np.ndarray:
+    """Chuẩn bị ảnh BGR theo chế độ: 'raw', 'clahe_roi', 'fixed_scale_roi', 'basic_dip', 'adaptive', 'hybrid_adaptive'."""
     if mode == "raw":
         return img_bgr
     if mode == "clahe_roi":
@@ -70,6 +104,19 @@ def preprocess_for_dl(img_bgr: np.ndarray, mode: str = "raw") -> np.ndarray:
         return roi_info["roi_bgr"]
     if mode == "fixed_scale_roi":
         return extract_fixed_scale_roi(img_bgr, crop_size=224, clip_limit=1.5)
+    if mode == "basic_dip":
+        return extract_basic_dip_roi(img_bgr, crop_size=224, clip_limit=2.0)
+    if mode in ("physics_dip", "hybrid_physics"):
+        return extract_physics_dip_cnn_img(img_bgr, out_size=224, wb_strength=color_strength, sharpen_amount=0.35)
+    if mode in ("adaptive", "hybrid_adaptive"):
+        stats = ref_stats if ref_stats is not None else load_reinhard_ref_stats()
+        return extract_adaptive_cnn_roi(
+            img_bgr,
+            ref_stats=stats,
+            crop_size=224,
+            light_clahe=True,
+            color_strength=color_strength,
+        )
     raise ValueError(f"Che do khong hop le: {mode}")
 
 
@@ -150,12 +197,165 @@ class CachedPathDataset(Dataset):
         return img_rgb, self.targets[idx]
 
 
-def build_dl_model(arch: str = "resnet50", num_classes: int = 4, pretrained: bool = True, legacy_head: bool = False) -> nn.Module:
-    """Khởi tạo MobileNetV2 hoặc ResNet50."""
-    if arch == "mobilenet_v2":
+class CBAM(nn.Module):
+    """Convolutional Block Attention Module (Channel + Spatial Attention)."""
+
+    def __init__(self, channels: int, reduction: int = 16):
+        super().__init__()
+        self.mlp = nn.Sequential(
+            nn.Linear(channels, channels // reduction, bias=False),
+            nn.ReLU(inplace=True),
+            nn.Linear(channels // reduction, channels, bias=False),
+        )
+        self.spatial = nn.Conv2d(2, 1, kernel_size=7, padding=3, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        b, c, _, _ = x.shape
+        avg_p = F.adaptive_avg_pool2d(x, 1).view(b, c)
+        max_p = F.adaptive_max_pool2d(x, 1).view(b, c)
+        ca = torch.sigmoid(self.mlp(avg_p) + self.mlp(max_p)).view(b, c, 1, 1)
+        x = x * ca
+        sa = torch.sigmoid(
+            self.spatial(torch.cat([x.mean(1, keepdim=True), x.max(1, keepdim=True)[0]], dim=1))
+        )
+        return x * sa
+
+
+class ResNet50CBAM(nn.Module):
+    """ResNet50 kết hợp CBAM Attention ở cuối backbone (Mục 1.4 Multi-source)."""
+
+    def __init__(self, num_classes: int = 4, pretrained: bool = False):
+        super().__init__()
+        weights = models.ResNet50_Weights.IMAGENET1K_V2 if pretrained else None
+        base = models.resnet50(weights=weights)
+        self.stem = nn.Sequential(
+            base.conv1,
+            base.bn1,
+            base.relu,
+            base.maxpool,
+            base.layer1,
+            base.layer2,
+            base.layer3,
+            base.layer4,
+        )
+        self.cbam = CBAM(2048)
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.fc = nn.Linear(2048, num_classes)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        feat = self.cbam(self.stem(x))
+        return self.fc(self.pool(feat).flatten(1))
+
+
+class ResNet50CBAMHema418(nn.Module):
+    """
+    Bậc 4 (Hợp nhất Đa phương thức — Residual Gated Multimodal End-to-End Fusion):
+      - Nhánh 1 (Thị giác sâu): ResNet50 + CBAM Attention -> 2048-d -> base_fc (kế thừa trực tiếp từ Bậc 3b)
+      - Nhánh 2 (Xử lý ảnh cổ điển Mục 1.4 của Đức): 418 đặc trưng Huyết học bất biến miền -> 256-d
+      - Tầng Hợp nhất Phần dư có Cổng (Residual Gated Fusion):
+          logits = base_fc(v_2048) + tanh(fusion_gate) * fusion([v_2048, h_256])
+        Giúp kế thừa trọn vẹn độ chính xác của CBAM và dùng 418 đặc trưng của Đức để hiệu chỉnh các ca khó!
+    """
+
+    def __init__(self, num_classes: int = 4, hema_dim: int = 418, pretrained: bool = False):
+        super().__init__()
+        weights = models.ResNet50_Weights.IMAGENET1K_V2 if pretrained else None
+        base = models.resnet50(weights=weights)
+        self.stem = nn.Sequential(
+            base.conv1,
+            base.bn1,
+            base.relu,
+            base.maxpool,
+            base.layer1,
+            base.layer2,
+            base.layer3,
+            base.layer4,
+        )
+        self.cbam = CBAM(2048)
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.base_fc = nn.Linear(2048, num_classes)
+
+        self.hema_net = nn.Sequential(
+            nn.LayerNorm(hema_dim),
+            nn.Linear(hema_dim, 256),
+            nn.GELU(),
+            nn.Dropout(0.30),
+            nn.Linear(256, 256),
+            nn.LayerNorm(256),
+            nn.GELU(),
+        )
+        self.hema_aux = nn.Linear(256, num_classes)
+
+        self.fusion = nn.Sequential(
+            nn.LayerNorm(2048 + 256),
+            nn.Dropout(0.35),
+            nn.Linear(2048 + 256, 256),
+            nn.GELU(),
+            nn.Dropout(0.20),
+            nn.Linear(256, num_classes),
+        )
+        self.fusion_gate = nn.Parameter(torch.tensor(0.25))
+
+    def forward(
+        self,
+        x_img: torch.Tensor,
+        x_hema: torch.Tensor,
+        return_aux: bool = False,
+        visual_drop_prob: float = 0.0,
+    ):
+        v_feat = self.pool(self.cbam(self.stem(x_img))).flatten(1)
+        h_feat = self.hema_net(x_hema)
+
+        if self.training and visual_drop_prob > 0.0:
+            keep = (torch.rand(v_feat.size(0), 1, device=v_feat.device) >= visual_drop_prob).float()
+            v_feat_eff = v_feat * keep
+        else:
+            v_feat_eff = v_feat
+
+        base_logits = self.base_fc(v_feat_eff)
+        res_logits = self.fusion(torch.cat([v_feat_eff, h_feat], dim=1))
+        logits = base_logits + torch.tanh(self.fusion_gate) * res_logits
+        if return_aux:
+            return logits, self.hema_aux(h_feat)
+        return logits
+
+
+def _normalize_arch_name(arch: str) -> str:
+    norm = arch.lower().strip()
+    if norm in ("mobilenetv2", "mobilenet_v2"):
+        return "mobilenet_v2"
+    if norm in ("resnet50", "resnet_50"):
+        return "resnet50"
+    if norm in ("resnet50_cbam", "resnet50cbam"):
+        return "resnet50_cbam"
+    if norm in ("resnet50_cbam_hema418", "hybrid_cbam_hema418"):
+        return "resnet50_cbam_hema418"
+    return norm
+
+
+def build_dl_model(
+    arch: str = "resnet50",
+    num_classes: int = 4,
+    pretrained: bool = True,
+    legacy_head: bool = False,
+    head_type: str | None = None,
+) -> nn.Module:
+    """Khởi tạo MobileNetV2, ResNet50, ResNet50+CBAM hoặc Hybrid ResNet50+CBAM+Hema418."""
+    norm_arch = _normalize_arch_name(arch)
+    resolved_head = head_type if head_type is not None else ("legacy" if legacy_head else "mlp")
+
+    if norm_arch == "resnet50_cbam_hema418":
+        return ResNet50CBAMHema418(num_classes=num_classes, hema_dim=418, pretrained=pretrained)
+
+    if norm_arch == "resnet50_cbam":
+        return ResNet50CBAM(num_classes=num_classes, pretrained=pretrained)
+
+    if norm_arch == "mobilenet_v2":
         weights = models.MobileNet_V2_Weights.IMAGENET1K_V1 if pretrained else None
         m = models.mobilenet_v2(weights=weights)
-        if legacy_head:
+        if resolved_head == "linear":
+            m.classifier[1] = nn.Linear(m.last_channel, num_classes)
+        elif resolved_head == "legacy":
             m.classifier[1] = nn.Sequential(nn.Dropout(0.3), nn.Linear(m.last_channel, num_classes))
         else:
             m.classifier[1] = nn.Sequential(
@@ -166,10 +366,13 @@ def build_dl_model(arch: str = "resnet50", num_classes: int = 4, pretrained: boo
                 nn.Linear(256, num_classes),
             )
         return m
-    if arch == "resnet50":
+
+    if norm_arch == "resnet50":
         weights = models.ResNet50_Weights.IMAGENET1K_V2 if pretrained else None
         m = models.resnet50(weights=weights)
-        if legacy_head:
+        if resolved_head == "linear":
+            m.fc = nn.Linear(m.fc.in_features, num_classes)
+        elif resolved_head == "legacy":
             m.fc = nn.Sequential(nn.Dropout(0.35), nn.Linear(m.fc.in_features, num_classes))
         else:
             m.fc = nn.Sequential(
@@ -180,22 +383,95 @@ def build_dl_model(arch: str = "resnet50", num_classes: int = 4, pretrained: boo
                 nn.Linear(256, num_classes),
             )
         return m
+
     raise ValueError(f"Kien truc khong ho tro: {arch}")
 
 
+def _detect_head_type(norm_arch: str, state_dict: dict, ckpt: dict) -> str:
+    """Tự động nhận diện kiểu head từ keys của state_dict để nạp tương thích mọi checkpoint."""
+    if norm_arch in ("resnet50_cbam", "resnet50_cbam_hema418"):
+        return "linear"
+    if norm_arch == "mobilenet_v2":
+        if "classifier.1.weight" in state_dict:
+            return "linear"
+        if "classifier.1.4.weight" in state_dict:
+            return "mlp"
+        if "classifier.1.1.weight" in state_dict:
+            return "legacy"
+    elif norm_arch == "resnet50":
+        if "fc.weight" in state_dict:
+            return "linear"
+        if "fc.4.weight" in state_dict:
+            return "mlp"
+        if "fc.1.weight" in state_dict:
+            return "legacy"
+    return "legacy" if ckpt.get("legacy_head", True) else "mlp"
+
+
 def load_dl_checkpoint(ckpt_path: Path, device: torch.device | None = None):
-    """Nạp checkpoint (.pth) để suy luận và Grad-CAM."""
+    """Nạp checkpoint (.pth) (hỗ trợ single-source, multi-source, basic_dip, CBAM và Hybrid CBAM+Hema418)."""
     if device is None:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    ckpt_path = Path(ckpt_path)
     ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
-    arch = ckpt["arch"]
-    mode = ckpt.get("mode", "clahe_roi" if ckpt.get("use_roi_clahe", False) else "raw")
+    raw_arch = ckpt["arch"]
+    norm_arch = _normalize_arch_name(raw_arch)
+
+    stem_l = ckpt_path.stem.lower()
+    if norm_arch == "resnet50_cbam_hema418":
+        default_mode = "hybrid_adaptive"
+    elif "basic_dip" in stem_l:
+        default_mode = "basic_dip"
+    elif norm_arch == "resnet50_cbam" or "adaptive" in stem_l:
+        default_mode = "adaptive"
+    else:
+        default_mode = "clahe_roi" if ckpt.get("use_roi_clahe", False) else "raw"
+
+    mode = ckpt.get("mode", default_mode)
     classes = ckpt.get("classes", WBC_CLASSES)
-    legacy_head = ckpt.get("legacy_head", True if "legacy_head" not in ckpt else ckpt["legacy_head"])
-    model = build_dl_model(arch=arch, num_classes=len(classes), pretrained=False, legacy_head=legacy_head)
+    head_type = _detect_head_type(norm_arch, ckpt["state_dict"], ckpt)
+    model = build_dl_model(arch=norm_arch, num_classes=len(classes), pretrained=False, head_type=head_type)
     model.load_state_dict(ckpt["state_dict"])
+
+    # Lưu kèm metadata chuẩn hóa 418 đặc trưng & Reinhard ngay trên model object nếu có
+    if "scaler_mean" in ckpt and "scaler_scale" in ckpt:
+        model._scaler_mean = np.asarray(ckpt["scaler_mean"], dtype=np.float32)
+        model._scaler_scale = np.asarray(ckpt["scaler_scale"], dtype=np.float32)
+    if "ref_stats" in ckpt and ckpt["ref_stats"] is not None:
+        rs = ckpt["ref_stats"]
+        model._ref_stats = {
+            "mean": np.asarray(rs["mean"], dtype=np.float32),
+            "std": np.asarray(rs["std"], dtype=np.float32),
+        }
+
     model.to(device).eval()
-    return model, arch, mode, classes, device
+    return model, norm_arch, mode, classes, device
+
+
+def _extract_scaled_hema418_tensor(
+    model: nn.Module,
+    img_bgr: np.ndarray,
+    device: torch.device,
+    ref_stats: dict | None = None,
+    color_strength: float = 0.85,
+    mode: str = "hybrid_physics",
+) -> torch.Tensor:
+    """Trích 418 đặc trưng Huyết học Mục 1.4 của Đức trên ảnh đã chuẩn hóa & scale theo bộ scaler của model."""
+    if mode == "hybrid_physics":
+        resized = standardize_resolution(img_bgr, short_side=240)
+        cleaned, bmask = auto_clean_borders(resized)
+        std_img = plasma_white_balance(cleaned, strength=color_strength, valid_mask=cv2.bitwise_not(bmask))
+    else:
+        stats = getattr(model, "_ref_stats", None) or ref_stats or load_reinhard_ref_stats()
+        std_img, _ = adaptive_standardize_image(
+            img_bgr, ref_stats=stats, short_side=240, color_strength=color_strength
+        )
+    feats = np.nan_to_num(extract_improved_features(std_img)).astype(np.float32)
+    mean = getattr(model, "_scaler_mean", None)
+    scale = getattr(model, "_scaler_scale", None)
+    if mean is not None and scale is not None:
+        feats = np.clip((feats - mean) / np.maximum(scale, 1e-6), -6.0, 6.0)
+    return torch.from_numpy(feats).unsqueeze(0).to(device)
 
 
 @torch.no_grad()
@@ -204,15 +480,40 @@ def predict_single_image(
     img_bgr: np.ndarray,
     mode: str,
     device: torch.device,
+    ref_stats: dict | None = None,
+    use_tta: bool = False,
+    color_strength: float = 0.85,
 ) -> tuple[str, np.ndarray, np.ndarray]:
-    """Dự đoán 1 ảnh BGR và trả về (nhãn, mảng xác suất 4 lớp, ảnh BGR đã qua preprocess)."""
-    proc_bgr = preprocess_for_dl(img_bgr, mode=mode)
+    """Dự đoán 1 ảnh BGR (tự động hỗ trợ cả CNN đơn nhánh lẫn Hybrid ResNet50+CBAM+Hema418)."""
+    eff_ref = getattr(model, "_ref_stats", None) or ref_stats
+    proc_bgr = preprocess_for_dl(img_bgr, mode=mode, ref_stats=eff_ref, color_strength=color_strength)
     img_rgb = cv2.cvtColor(proc_bgr, cv2.COLOR_BGR2RGB)
     tensor = get_eval_transform()(img_rgb).unsqueeze(0).to(device)
-    logits = model(tensor)
-    probs = torch.softmax(logits, dim=1).squeeze(0).cpu().numpy()
-    pred_label = WBC_CLASSES[int(np.argmax(probs))]
-    return pred_label, probs, proc_bgr
+
+    is_hybrid = isinstance(model, ResNet50CBAMHema418)
+    if is_hybrid:
+        hema_t = _extract_scaled_hema418_tensor(model, img_bgr, device, ref_stats=eff_ref, color_strength=color_strength, mode=mode)
+        logits = model(tensor, hema_t)
+        probs = torch.softmax(logits, dim=1)
+        if use_tta:
+            probs = (
+                probs
+                + torch.softmax(model(torch.flip(tensor, dims=[3]), hema_t), dim=1)
+                + torch.softmax(model(torch.flip(tensor, dims=[2]), hema_t), dim=1)
+            ) / 3.0
+    else:
+        logits = model(tensor)
+        probs = torch.softmax(logits, dim=1)
+        if use_tta:
+            probs = (
+                probs
+                + torch.softmax(model(torch.flip(tensor, dims=[3])), dim=1)
+                + torch.softmax(model(torch.flip(tensor, dims=[2])), dim=1)
+            ) / 3.0
+
+    probs_np = probs.squeeze(0).cpu().numpy()
+    pred_label = WBC_CLASSES[int(np.argmax(probs_np))]
+    return pred_label, probs_np, proc_bgr
 
 
 def compute_gradcam(
@@ -222,14 +523,24 @@ def compute_gradcam(
     mode: str,
     device: torch.device,
     target_class: int | None = None,
+    ref_stats: dict | None = None,
+    color_strength: float = 0.85,
 ) -> tuple[np.ndarray, str, np.ndarray]:
-    """Tính bản đồ nhiệt Grad-CAM trên ảnh đầu vào (đã qua preprocess theo mode)."""
-    proc_bgr = preprocess_for_dl(img_bgr, mode=mode)
+    """Tính bản đồ nhiệt Grad-CAM trên ảnh đầu vào (hỗ trợ MobileNetV2, ResNet50, ResNet50+CBAM & Hybrid CBAM+418)."""
+    norm_arch = _normalize_arch_name(arch)
+    eff_ref = getattr(model, "_ref_stats", None) or ref_stats
+    proc_bgr = preprocess_for_dl(img_bgr, mode=mode, ref_stats=eff_ref, color_strength=color_strength)
     img_rgb = cv2.cvtColor(proc_bgr, cv2.COLOR_BGR2RGB)
     x = get_eval_transform()(img_rgb).unsqueeze(0).to(device)
     x.requires_grad_(True)
 
-    target_layer = model.features[-1] if arch == "mobilenet_v2" else model.layer4[-1]
+    if norm_arch == "mobilenet_v2":
+        target_layer = model.features[-1]
+    elif norm_arch in ("resnet50_cbam", "resnet50_cbam_hema418"):
+        target_layer = model.cbam
+    else:
+        target_layer = model.layer4[-1]
+
     activations, gradients = [], []
 
     def fwd_hook(_, __, output):
@@ -242,7 +553,11 @@ def compute_gradcam(
     h2 = target_layer.register_full_backward_hook(bwd_hook)
 
     model.zero_grad()
-    logits = model(x)
+    if isinstance(model, ResNet50CBAMHema418):
+        hema_t = _extract_scaled_hema418_tensor(model, img_bgr, device, ref_stats=eff_ref, color_strength=color_strength, mode=mode)
+        logits = model(x, hema_t)
+    else:
+        logits = model(x)
     probs = torch.softmax(logits, dim=1).squeeze(0).detach().cpu().numpy()
     cls_idx = int(np.argmax(probs)) if target_class is None else target_class
     score = logits[0, cls_idx]

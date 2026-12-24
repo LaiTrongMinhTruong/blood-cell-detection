@@ -1,0 +1,86 @@
+{
+  "stage1_ml_raw": {
+    "stage": "Bậc 1a — ML Ảnh gốc (Raw 346-feat)",
+    "matek_test_accuracy": 0.3185,
+    "matek_precision_macro": 0.3819,
+    "matek_recall_macro": 0.2843,
+    "matek_f1_macro": 0.2389,
+    "val_accuracy_pbc_raabin": 0.8673,
+    "train_minutes": 0.29,
+    "per_class_f1": {
+      "EOSINOPHIL": 0.0166,
+      "LYMPHOCYTE": 0.2787,
+      "MONOCYTE": 0.1893,
+      "NEUTROPHIL": 0.471
+    },
+    "per_class_recall": {
+      "EOSINOPHIL": 0.0118,
+      "LYMPHOCYTE": 0.1814,
+      "MONOCYTE": 0.6076,
+      "NEUTROPHIL": 0.3363
+    }
+  },
+  "stage1_resnet50_raw": {
+    "stage": "Bậc 1b — ResNet50 Ảnh gốc (Raw)",
+    "matek_test_accuracy": 0.9276,
+    "matek_precision_macro": 0.8882,
+    "matek_recall_macro": 0.9097,
+    "matek_f1_macro": 0.8976,
+    "val_accuracy_pbc_raabin": 0.9953,
+    "train_minutes": 23.11,
+    "per_class_f1": {
+      "EOSINOPHIL": 0.9265,
+      "LYMPHOCYTE": 0.9234,
+      "MONOCYTE": 0.7758,
+      "NEUTROPHIL": 0.9647
+    },
+    "per_class_recall": {
+      "EOSINOPHIL": 0.9222,
+      "LYMPHOCYTE": 0.9291,
+      "MONOCYTE": 0.8424,
+      "NEUTROPHIL": 0.945
+    }
+  },
+  "stage2_resnet50_basic_dip": {
+    "stage": "Bậc 2 — ResNet50 Xử lý ảnh cơ bản (Basic DIP)",
+    "matek_test_accuracy": 0.877,
+    "matek_precision_macro": 0.8396,
+    "matek_recall_macro": 0.8598,
+    "matek_f1_macro": 0.8416,
+    "val_accuracy_pbc_raabin": 0.9927,
+    "train_minutes": 22.59,
+    "per_class_f1": {
+      "EOSINOPHIL": 0.9268,
+      "LYMPHOCYTE": 0.8661,
+      "MONOCYTE": 0.6248,
+      "NEUTROPHIL": 0.9488
+    },
+    "per_class_recall": {
+      "EOSINOPHIL": 0.8962,
+      "LYMPHOCYTE": 0.8428,
+      "MONOCYTE": 0.7904,
+      "NEUTROPHIL": 0.9097
+    }
+  },
+  "stage3_resnet50_cbam_adaptive": {
+    "stage": "Bậc 3b — ResNet50+CBAM (Adaptive + Reinhard + TTA)",
+    "matek_test_accuracy": 0.8803,
+    "matek_precision_macro": 0.822,
+    "matek_recall_macro": 0.8584,
+    "matek_f1_macro": 0.8374,
+    "val_accuracy_pbc_raabin": 0.9934,
+    "train_minutes": 23.57,
+    "per_class_f1": {
+      "EOSINOPHIL": 0.9177,
+      "LYMPHOCYTE": 0.8799,
+      "MONOCYTE": 0.6085,
+      "NEUTROPHIL": 0.9436
+    },
+    "per_class_recall": {
+      "EOSINOPHIL": 0.934,
+      "LYMPHOCYTE": 0.9403,
+      "MONOCYTE": 0.6641,
+      "NEUTROPHIL": 0.8951
+    }
+  }
+}
