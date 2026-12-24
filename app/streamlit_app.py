@@ -1,15 +1,13 @@
 """
-Hệ thống Phân tích & Phân loại 4 dòng Bạch cầu qua Ảnh kính hiển vi (WBC Classification Demo)
-Phiên bản Nâng cấp — Tích hợp:
-  - 4 nguồn đầu vào: Ảnh tĩnh tải lên | Ảnh mẫu Test (Kaggle & Đa nguồn BCCD/PBC/Raabin) | Camera | Video.
-  - 3 chế độ Pipeline Xử lý ảnh trực quan từng bước (tùy chỉnh tham số thời gian thực):
-      1. Adaptive Multi-source Pipeline (Scale 240px -> Auto Border-Clean -> Reinhard Stain Norm -> Dual-Zone -> ROI 224x224)
-      2. Pipeline Cải tiến Mục 1.4 (Khử góc đen -> Bilateral -> CLAHE -> Dual-Zone Nhân/Bào tương -> Fixed-Scale ROI 160x160)
-      3. Pipeline Gốc Mục 1.3 (Khử nhiễu -> CLAHE -> Hybrid HSV+LAB -> Otsu -> Morphology -> Watershed -> Contours & ROI)
-  - Suy luận & Đối sánh Đa mô hình:
-      * Multi-source: ResNet50+CBAM Adaptive (99.38%), MobileNetV2/ResNet50 Adaptive & Raw, Improved 1.4 HistGB (418 đặc trưng)
-      * Single-source Main (Kaggle): ResNet50 & MobileNetV2 (Fixed-ROI / Raw), Baseline ML (nếu có)
-  - Trực quan hóa Bản đồ nhiệt Grad-CAM, Chỉ số chất lượng ảnh (Masked PSNR/SSIM/Entropy) & Stress-test suy biến ảnh.
+Hệ thống Phân tích & Phân loại 4 dòng Bạch cầu qua Ảnh kính hiển vi — Phiên bản Nhánh `main`
+Tập dữ liệu gốc: Kaggle `paultimothymooney/blood-cells` (12,444 ảnh)
+Bộ não sử dụng (Single-source Main):
+  - Improved 1.4 HistGB của Đức (418 đặc trưng Hình thái – Huyết học – Kết cấu: 93.81% Test Acc)
+  - 4 mô hình Deep Learning CNN train trên tập Kaggle Main (MobileNetV2 / ResNet50 — Raw & Fixed-ROI: ~88.5–89.9% Acc)
+  - Tùy chọn Baseline ML (SVM / Random Forest nếu có file .pkl cục bộ)
+  - 2 Pipeline trực quan từng bước:
+      1. Cải tiến Mục 1.4 (Khử góc đen xoay -> Khử nhiễu -> CLAHE -> Phân đoạn Song vùng Nhân/Bào tương -> Fixed-Scale ROI 160×160)
+      2. Gốc Mục 1.3 (Khử nhiễu -> CLAHE -> Hybrid HSV+LAB -> Otsu -> Morphology -> Watershed -> Contours & ROI)
 """
 
 from pathlib import Path
@@ -30,14 +28,6 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.adaptive_preprocessing import (
-    adaptive_standardize_image,
-    auto_clean_borders,
-    extract_adaptive_cnn_roi,
-    locate_wbc_center,
-    reinhard_color_normalize,
-    standardize_resolution,
-)
 from src.baseline_ml import WBC_CLASSES, extract_raw_features
 from src.evaluate_robustness import PERTURBATION_GROUPS, apply_perturbation
 from src.image_pipeline import (
@@ -62,7 +52,6 @@ try:
     from src.dl_models import (
         compute_gradcam,
         load_dl_checkpoint,
-        load_reinhard_ref_stats,
         predict_single_image,
     )
 
@@ -72,7 +61,7 @@ except Exception:
 
 
 st.set_page_config(
-    page_title="WBC Hematology AI — Phân tích & Phân loại Bạch cầu",
+    page_title="WBC Hematology AI (Main — Kaggle 93.8%)",
     page_icon="🔬",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -80,7 +69,7 @@ st.set_page_config(
 
 
 # ---------------------------------------------------------------------------
-# Clinical Hematology Metadata & Styling
+# Clinical Hematology Metadata & Main Branch Model Registry
 # ---------------------------------------------------------------------------
 WBC_META = {
     "EOSINOPHIL": {
@@ -114,108 +103,56 @@ WBC_META = {
 }
 
 MODEL_REGISTRY = [
-    # Multi-source models (recommended)
     {
-        "id": "resnet50_cbam_ms_adaptive",
-        "label": "ResNet50+CBAM (Multi-source Adaptive)",
-        "file": "resnet50_cbam_multisource_adaptive.pth",
-        "kind": "dl",
-        "group": "Multi-source DL",
-        "desc": "99.38% Acc | 99.13% F1 (BCCD+PBC+Raabin)",
+        "id": "histgb_1_4_kaggle",
+        "label": "Improved 1.4 HistGB (Đức — 418 đặc trưng Kaggle)",
+        "file": "improved_1_4_kaggle_histgb.joblib",
+        "kind": "histgb_kaggle",
+        "group": "Improved 1.4 ML (Main)",
+        "desc": "93.81% Test Acc | 93.89% F1 (Mục 1.4)",
         "default": True,
         "priority": 1,
     },
     {
-        "id": "mobilenetv2_ms_adaptive",
-        "label": "MobileNetV2 (Multi-source Adaptive)",
-        "file": "mobilenetv2_multisource_adaptive.pth",
+        "id": "mobilenetv2_raw_main",
+        "label": "MobileNetV2 (Raw — Kaggle Main)",
+        "file": "mobilenetv2_raw.pth",
         "kind": "dl",
-        "group": "Multi-source DL",
-        "desc": "99.17% Acc | Nhanh trên CPU",
+        "group": "Main Kaggle DL",
+        "desc": "89.87% Test Acc | Nhẹ & nhanh",
         "default": True,
         "priority": 2,
     },
     {
-        "id": "histgb_1_4_ms",
-        "label": "Improved 1.4 HistGB (Multi-source 418-feat)",
-        "file": "improved_1_4_multisource_histgb.joblib",
-        "kind": "histgb",
-        "group": "Improved 1.4 ML",
-        "desc": "93.56% Acc | 418 đặc trưng Huyết học",
+        "id": "resnet50_raw_main",
+        "label": "ResNet50 (Raw — Kaggle Main)",
+        "file": "resnet50_raw.pth",
+        "kind": "dl",
+        "group": "Main Kaggle DL",
+        "desc": "88.98% Test Acc | Ảnh gốc Kaggle",
         "default": True,
         "priority": 3,
     },
     {
         "id": "resnet50_fixed_roi_main",
-        "label": "ResNet50 (Fixed-ROI Main Kaggle)",
+        "label": "ResNet50 (Fixed-ROI — Kaggle Main)",
         "file": "resnet50_fixed_roi.pth",
         "kind": "dl",
         "group": "Main Kaggle DL",
-        "desc": "Mô hình chính nhánh main (Fixed-Scale ROI)",
+        "desc": "88.74% Test Acc | Fixed-Scale ROI",
         "default": True,
         "priority": 4,
     },
     {
-        "id": "resnet50_ms_adaptive",
-        "label": "ResNet50 (Multi-source Adaptive)",
-        "file": "resnet50_multisource_adaptive.pth",
-        "kind": "dl",
-        "group": "Multi-source DL",
-        "desc": "99.12% Acc | ResNet50 chuẩn hóa đa nguồn",
-        "default": False,
-        "priority": 5,
-    },
-    {
-        "id": "resnet50_ms_raw",
-        "label": "ResNet50 (Multi-source Raw)",
-        "file": "resnet50_multisource_raw.pth",
-        "kind": "dl",
-        "group": "Multi-source DL",
-        "desc": "99.33% Acc | Ảnh gốc đa nguồn",
-        "default": False,
-        "priority": 6,
-    },
-    {
-        "id": "mobilenetv2_ms_raw",
-        "label": "MobileNetV2 (Multi-source Raw)",
-        "file": "mobilenetv2_multisource_raw.pth",
-        "kind": "dl",
-        "group": "Multi-source DL",
-        "desc": "99.15% Acc | Ảnh gốc đa nguồn",
-        "default": False,
-        "priority": 7,
-    },
-    {
         "id": "mobilenetv2_fixed_roi_main",
-        "label": "MobileNetV2 (Fixed-ROI Main Kaggle)",
+        "label": "MobileNetV2 (Fixed-ROI — Kaggle Main)",
         "file": "mobilenetv2_fixed_roi.pth",
         "kind": "dl",
         "group": "Main Kaggle DL",
-        "desc": "Nhẹ & nhanh trên tập Kaggle",
+        "desc": "88.50% Test Acc | Fixed-Scale ROI",
         "default": False,
-        "priority": 8,
+        "priority": 5,
     },
-    {
-        "id": "resnet50_raw_main",
-        "label": "ResNet50 (Raw Main Kaggle)",
-        "file": "resnet50_raw.pth",
-        "kind": "dl",
-        "group": "Main Kaggle DL",
-        "desc": "Ảnh gốc Kaggle",
-        "default": False,
-        "priority": 9,
-    },
-    {
-        "id": "mobilenetv2_raw_main",
-        "label": "MobileNetV2 (Raw Main Kaggle)",
-        "file": "mobilenetv2_raw.pth",
-        "kind": "dl",
-        "group": "Main Kaggle DL",
-        "desc": "Ảnh gốc Kaggle",
-        "default": False,
-        "priority": 10,
-    },
-    # Optional Baseline ML (.pkl)
     {
         "id": "svm_raw",
         "label": "SVM Baseline (Raw)",
@@ -225,7 +162,7 @@ MODEL_REGISTRY = [
         "group": "Baseline ML",
         "desc": "SVM đặc trưng thô",
         "default": False,
-        "priority": 11,
+        "priority": 6,
     },
     {
         "id": "svm_prep",
@@ -236,7 +173,7 @@ MODEL_REGISTRY = [
         "group": "Baseline ML",
         "desc": "SVM tiền xử lý 1.3",
         "default": False,
-        "priority": 12,
+        "priority": 7,
     },
     {
         "id": "rf_prep",
@@ -247,7 +184,7 @@ MODEL_REGISTRY = [
         "group": "Baseline ML",
         "desc": "Random Forest tiền xử lý 1.3",
         "default": False,
-        "priority": 13,
+        "priority": 8,
     },
 ]
 
@@ -262,12 +199,12 @@ def inject_custom_css():
             max-width: 1440px;
         }
         .hero-banner {
-            background: linear-gradient(135deg, #0f172a 0%, #0f4c5c 58%, #0d9488 100%);
+            background: linear-gradient(135deg, #1e293b 0%, #312e81 55%, #2563eb 100%);
             color: #ffffff;
             padding: 1.35rem 1.65rem;
             border-radius: 14px;
             margin-bottom: 1.2rem;
-            box-shadow: 0 6px 22px rgba(15, 23, 42, 0.14);
+            box-shadow: 0 6px 22px rgba(30, 41, 59, 0.16);
         }
         .hero-banner h1 {
             margin: 0 0 0.35rem 0;
@@ -289,8 +226,8 @@ def inject_custom_css():
             margin-top: 0.75rem;
         }
         .pill {
-            background: rgba(255, 255, 255, 0.15);
-            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.28);
             color: #f8fafc;
             padding: 0.2rem 0.65rem;
             border-radius: 999px;
@@ -352,7 +289,7 @@ def inject_custom_css():
             font-size: 1.12rem;
             font-weight: 700;
             color: #0f172a;
-            border-left: 4px solid #0d9488;
+            border-left: 4px solid #2563eb;
             padding-left: 0.65rem;
             margin: 0.8rem 0 0.7rem 0;
         }
@@ -384,67 +321,23 @@ def get_available_models() -> list[dict]:
 
 
 @st.cache_resource(show_spinner=False)
-def get_ref_stats() -> dict:
-    if TORCH_AVAILABLE:
-        return load_reinhard_ref_stats()
-    stats_path = PROJECT_ROOT / "outputs" / "reinhard_ref_stats.json"
-    if stats_path.exists():
-        raw = json.loads(stats_path.read_text(encoding="utf-8"))
-        return {
-            "mean": np.array(raw["mean"], dtype=np.float32),
-            "std": np.array(raw["std"], dtype=np.float32),
-        }
-    return {
-        "mean": np.array([196.0, 134.5, 128.0], dtype=np.float32),
-        "std": np.array([26.0, 9.5, 9.0], dtype=np.float32),
-    }
-
-
-@st.cache_resource(show_spinner=False)
 def load_dl_model_cached(path_str: str):
     return load_dl_checkpoint(Path(path_str))
 
 
 @st.cache_resource(show_spinner=False)
-def load_histgb_cached(path_str: str):
-    """Nạp model HistGradientBoosting (.joblib) kèm shim tương thích sklearn 1.6 -> 1.9+."""
-    try:
-        import sklearn._loss._loss as _sk_loss
-
-        sys.modules.setdefault("_loss", _sk_loss)
-    except Exception:
-        pass
+def load_joblib_cached(path_str: str):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return joblib.load(path_str)
 
 
-@st.cache_resource(show_spinner=False)
-def load_baseline_ml_cached(path_str: str):
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        return joblib.load(path_str)
-
-
-# ---------------------------------------------------------------------------
-# Sample Dataset Path Resolution (Cross-platform Linux / Windows)
-# ---------------------------------------------------------------------------
 @st.cache_data(show_spinner=False)
-def load_sample_datasets() -> dict[str, pd.DataFrame]:
-    datasets = {}
-
-    ms_csv = PROJECT_ROOT / "data" / "processed" / "multisource_test.csv"
-    if ms_csv.exists():
-        df_ms = pd.read_csv(ms_csv)
-        datasets["Đa nguồn (BCCD + PBC + Raabin)"] = df_ms
-
+def load_kaggle_test_df() -> pd.DataFrame | None:
     main_csv = PROJECT_ROOT / "data" / "processed" / "test.csv"
     if main_csv.exists():
-        df_main = resolve_split_dataframe(PROJECT_ROOT, "test.csv")
-        df_main["source"] = "Kaggle-BCCD"
-        datasets["Kaggle Blood Cells (Main Test)"] = df_main
-
-    return datasets
+        return resolve_split_dataframe(PROJECT_ROOT, "test.csv")
+    return None
 
 
 def resolve_sample_image_path(row: pd.Series) -> Path | None:
@@ -453,31 +346,13 @@ def resolve_sample_image_path(row: pd.Series) -> Path | None:
             p = Path(str(row[col]))
             if p.exists():
                 return p
-    # Fallback ánh xạ theo tên nguồn trong data/raw
-    fname = str(row.get("filepath", "")).replace("\\", "/").split("/")[-1]
-    label = str(row.get("label", ""))
-    src = str(row.get("source", ""))
-    raw_dir = PROJECT_ROOT / "data" / "raw"
-    candidates = [
-        raw_dir / "blood-cells" / str(row.get("original_split", "TEST")) / label / fname,
-        raw_dir / "pbc-barcelona" / "bloodcells_dataset" / label.lower() / fname,
-        raw_dir / "raabin-wbc" / "TestA" / "TestA" / label.capitalize() / fname,
-    ]
-    for c in candidates:
-        if c.exists():
-            return c
-    if src == "PBC" and (raw_dir / "pbc-barcelona").exists():
-        hits = list((raw_dir / "pbc-barcelona").rglob(fname))
-        if hits:
-            return hits[0]
     return None
 
 
 # ---------------------------------------------------------------------------
-# Step-by-Step Image Processing Pipelines (3 Modes)
+# Step-by-Step Image Processing Pipelines (Improved 1.4 & Classic 1.3)
 # ---------------------------------------------------------------------------
 def draw_dual_zone_overlay(img_bgr: np.ndarray, seg: dict) -> np.ndarray:
-    """Vẽ lớp phủ Song vùng: Nhân (cyan), Bào tương nội vi (xanh lá), Ranh giới tế bào (vàng)."""
     vis = img_bgr.copy()
     if np.any(seg["cytoplasm_ring"] > 0):
         ring_cnts, _ = cv2.findContours(seg["cytoplasm_ring"], cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -499,53 +374,8 @@ def run_visual_pipeline(
     pipeline_mode: str,
     denoise_method: str,
     clip_limit: float,
-    color_strength: float,
-    ref_stats: dict,
 ) -> dict:
-    """Chạy tuần tự từng bước xử lý ảnh theo chế độ đã chọn, trả về danh sách ảnh trung gian + chỉ số."""
     h0, w0 = img_bgr.shape[:2]
-
-    if pipeline_mode == "adaptive":
-        resized = standardize_resolution(img_bgr, short_side=240)
-        cleaned, border_mask = auto_clean_borders(resized)
-        valid_mask = cv2.bitwise_not(border_mask)
-        reinhard_bgr = reinhard_color_normalize(
-            cleaned, ref_stats=ref_stats, valid_mask=valid_mask, strength=color_strength
-        )
-        denoised = denoise_image(reinhard_bgr, method=denoise_method)
-        enhanced = apply_clahe_lab(denoised, clip_limit=clip_limit)
-        seg_dz = segment_wbc_dual_zone(enhanced, border_mask=border_mask)
-        dual_vis = draw_dual_zone_overlay(enhanced, seg_dz)
-        roi_160, _ = extract_fixed_scale_roi_v2(enhanced, seg_dz["centroid"], crop_size=160)
-        roi_224 = extract_adaptive_cnn_roi(
-            img_bgr, ref_stats=ref_stats, crop_size=224, light_clahe=True, color_strength=color_strength
-        )
-        enh_metrics = compute_enhancement_metrics(resized, enhanced, valid_mask=valid_mask)
-        nuc_ratio = float(np.count_nonzero(seg_dz["nucleus_mask"])) / max(1, enhanced.shape[0] * enhanced.shape[1]) * 100.0
-
-        steps = [
-            ("1. Ảnh gốc đầu vào", bgr_to_rgb(img_bgr), f"{w0}×{h0} px"),
-            ("2. Scale 240px & Khử viền", bgr_to_rgb(cleaned), f"{cleaned.shape[1]}×{cleaned.shape[0]} px"),
-            ("3. Chuẩn hóa màu Reinhard", bgr_to_rgb(reinhard_bgr), f"strength={color_strength:.2f}"),
-            (f"4. Khử nhiễu ({denoise_method})", bgr_to_rgb(denoised), "Bảo toàn biên nhân"),
-            ("5. CLAHE kênh L* (LAB)", bgr_to_rgb(enhanced), f"clipLimit={clip_limit:.1f}"),
-            ("6. Bản đồ nhân tím (HSV+LAB)", seg_dz["purple_map"], "Kênh S + Blue-excess"),
-            ("7. Mặt nạ nhân sạch", seg_dz["nucleus_mask"], f"Otsu T*={seg_dz['otsu_thresh']:.0f}"),
-            ("8. Phân đoạn Song vùng", bgr_to_rgb(dual_vis), f"Lobes: {seg_dz['contour_lobes']} / WS: {seg_dz['watershed_lobes']}"),
-            ("9. Fixed-Scale ROI (160×160)", bgr_to_rgb(roi_160), "Cho đặc trưng Mục 1.4"),
-            ("10. Adaptive CNN ROI (224×224)", bgr_to_rgb(roi_224), "Light CLAHE 1.5 + Reflect"),
-        ]
-        stats = {
-            "Kích thước gốc": f"{w0} × {h0}",
-            "Masked PSNR": f"{enh_metrics['psnr_valid_db']:.2f} dB",
-            "Masked SSIM": f"{enh_metrics['ssim_valid']:.4f}",
-            "Entropy Gain": f"{enh_metrics['entropy_gain']:+.3f} bits",
-            "RMS Contrast": f"{enh_metrics['rms_contrast_gain']:+.2f}",
-            "Số thùy nhân": f"{seg_dz['contour_lobes']} (WS: {seg_dz['watershed_lobes']})",
-            "Diện tích nhân": f"{nuc_ratio:.1f}% khung",
-            "Ngưỡng Otsu": f"T* = {seg_dz['otsu_thresh']:.0f}",
-        }
-        return {"steps": steps, "stats": stats, "preview_overlay": dual_vis, "enhanced": enhanced}
 
     if pipeline_mode == "improved_1_4":
         cleaned, border_mask = clean_rotation_borders(img_bgr)
@@ -619,31 +449,40 @@ def run_visual_pipeline(
 
 
 # ---------------------------------------------------------------------------
-# Unified Multi-Model Inference
+# Unified Inference for Main Branch Models
 # ---------------------------------------------------------------------------
-def run_selected_models(
-    img_bgr: np.ndarray,
-    selected_entries: list[dict],
-    ref_stats: dict,
-    use_tta: bool,
-    color_strength: float,
-) -> list[dict]:
+def run_selected_models(img_bgr: np.ndarray, selected_entries: list[dict]) -> list[dict]:
     results = []
     for entry in selected_entries:
         p = str(entry["path"])
         t0 = time.perf_counter()
 
-        if entry["kind"] == "dl":
-            model, arch, mode, classes, device = load_dl_model_cached(p)
-            pred_lbl, probs, proc_bgr = predict_single_image(
-                model,
-                img_bgr,
-                mode=mode,
-                device=device,
-                ref_stats=ref_stats,
-                use_tta=(use_tta and mode == "adaptive"),
-                color_strength=color_strength,
+        if entry["kind"] == "histgb_kaggle":
+            bundle = load_joblib_cached(p)
+            clf = bundle["model"]
+            classes = bundle.get("classes", WBC_CLASSES)
+            feats = np.nan_to_num(extract_improved_features(img_bgr)).astype(np.float32).reshape(1, -1)
+            probs = clf.predict_proba(feats)[0]
+            ms = (time.perf_counter() - t0) * 1000.0
+            pred_idx = int(np.argmax(probs))
+            results.append(
+                {
+                    "id": entry["id"],
+                    "Model": entry["label"],
+                    "Nhóm": entry["group"],
+                    "Chế độ ảnh": "improved_1.4 (418-feat)",
+                    "Dự đoán": classes[pred_idx],
+                    "Độ tin cậy (%)": round(float(probs[pred_idx] * 100.0), 2),
+                    "Thời gian (ms)": round(ms, 1),
+                    "probs": probs,
+                    "proc_bgr": img_bgr,
+                    "dl_bundle": None,
+                }
             )
+
+        elif entry["kind"] == "dl":
+            model, arch, mode, classes, device = load_dl_model_cached(p)
+            pred_lbl, probs, proc_bgr = predict_single_image(model, img_bgr, mode=mode, device=device)
             ms = (time.perf_counter() - t0) * 1000.0
             pred_idx = int(np.argmax(probs))
             results.append(
@@ -657,41 +496,12 @@ def run_selected_models(
                     "Thời gian (ms)": round(ms, 1),
                     "probs": probs,
                     "proc_bgr": proc_bgr,
-                    "entry": entry,
                     "dl_bundle": (model, arch, mode, classes, device),
                 }
             )
 
-        elif entry["kind"] == "histgb":
-            bundle = load_histgb_cached(p)
-            clf = bundle["model"]
-            classes = bundle.get("classes", WBC_CLASSES)
-            m_ref = bundle.get("ref_stats", ref_stats)
-            std_img, _ = adaptive_standardize_image(
-                img_bgr, ref_stats=m_ref, short_side=240, color_strength=color_strength
-            )
-            feats = np.nan_to_num(extract_improved_features(std_img)).astype(np.float32).reshape(1, -1)
-            probs = clf.predict_proba(feats)[0]
-            ms = (time.perf_counter() - t0) * 1000.0
-            pred_idx = int(np.argmax(probs))
-            results.append(
-                {
-                    "id": entry["id"],
-                    "Model": entry["label"],
-                    "Nhóm": entry["group"],
-                    "Chế độ ảnh": "adaptive + 418-feat",
-                    "Dự đoán": classes[pred_idx],
-                    "Độ tin cậy (%)": round(float(probs[pred_idx] * 100.0), 2),
-                    "Thời gian (ms)": round(ms, 1),
-                    "probs": probs,
-                    "proc_bgr": std_img,
-                    "entry": entry,
-                    "dl_bundle": None,
-                }
-            )
-
         elif entry["kind"] == "baseline_ml":
-            clf = load_baseline_ml_cached(p)
+            clf = load_joblib_cached(p)
             feat_mode = entry.get("feat_mode", "preprocessed")
             feats = (
                 extract_raw_features(img_bgr)
@@ -717,7 +527,6 @@ def run_selected_models(
                     "Thời gian (ms)": round(ms, 1),
                     "probs": probs,
                     "proc_bgr": img_bgr,
-                    "entry": entry,
                     "dl_bundle": None,
                 }
             )
@@ -749,7 +558,7 @@ def build_prob_chart(probs: np.ndarray) -> alt.Chart:
 
 
 # ---------------------------------------------------------------------------
-# Main Analysis View (Hero Diagnosis + Grad-CAM + Step-by-Step + Comparison)
+# Main Analysis View
 # ---------------------------------------------------------------------------
 def render_analysis_view(
     img_bgr: np.ndarray,
@@ -757,31 +566,20 @@ def render_analysis_view(
     pipeline_mode: str,
     denoise_method: str,
     clip_limit: float,
-    color_strength: float,
-    use_tta: bool,
     pert_key: str,
-    ref_stats: dict,
     ground_truth: str | None = None,
     key_prefix: str = "img",
 ):
     work_bgr = apply_perturbation(img_bgr, pert_key, seed=42)
 
-    with st.spinner("Đang chạy pipeline xử lý ảnh và suy luận mô hình..."):
+    with st.spinner("Đang chạy pipeline xử lý ảnh và suy luận mô hình nhánh main..."):
         pipe_out = run_visual_pipeline(
             work_bgr,
             pipeline_mode=pipeline_mode,
             denoise_method=denoise_method,
             clip_limit=clip_limit,
-            color_strength=color_strength,
-            ref_stats=ref_stats,
         )
-        preds = run_selected_models(
-            work_bgr,
-            selected_entries=selected_entries,
-            ref_stats=ref_stats,
-            use_tta=use_tta,
-            color_strength=color_strength,
-        )
+        preds = run_selected_models(work_bgr, selected_entries=selected_entries)
 
     # ---------------- Section 1: Hero Diagnostic Result + Grad-CAM ----------------
     st.markdown('<div class="section-heading">1. Kết quả Chẩn đoán & Giải thích trực quan (Grad-CAM)</div>', unsafe_allow_html=True)
@@ -793,8 +591,18 @@ def render_analysis_view(
         pred_cls = primary["Dự đoán"]
         meta = WBC_META[pred_cls]
 
-        # Consensus count across selected models
         agree_count = sum(1 for r in preds if r["Dự đoán"] == pred_cls)
+        ens_probs = np.mean([r["probs"] for r in preds], axis=0)
+        ens_idx = int(np.argmax(ens_probs))
+        ens_cls = WBC_CLASSES[ens_idx]
+        ens_conf = float(ens_probs[ens_idx] * 100.0)
+        ens_html = (
+            f'<div style="font-size:0.84rem;color:#1e3a8a;margin-top:0.3rem;">'
+            f'🤝 <b>Hội chẩn Ensemble ({len(preds)} mô hình Main):</b> '
+            f'<b>{ens_cls}</b> ({ens_conf:.2f}%) • Đồng thuận <b>{agree_count}/{len(preds)}</b></div>'
+            if len(preds) > 1
+            else ""
+        )
         gt_html = ""
         if ground_truth:
             is_ok = pred_cls == ground_truth
@@ -817,8 +625,8 @@ def render_analysis_view(
                     <div style="font-size:0.95rem;font-weight:600;color:#1e293b;">
                         {meta['vi']} &nbsp;|&nbsp; Độ tin cậy: <b>{primary['Độ tin cậy (%)']:.2f}%</b>
                         &nbsp;|&nbsp; Trễ: <b>{primary['Thời gian (ms)']:.1f} ms</b>
-                        &nbsp;|&nbsp; Đồng thuận: <b>{agree_count}/{len(preds)}</b>
                     </div>
+                    {ens_html}
                     {gt_html}
                     <div class="diag-cue">💡 <b>Đặc điểm huyết học:</b> {meta['cue']}</div>
                 </div>
@@ -832,22 +640,14 @@ def render_analysis_view(
             if dl_preds:
                 cam_labels = [r["Model"] for r in dl_preds]
                 sel_cam_name = st.selectbox(
-                    "Bản đồ nhiệt chú ý Grad-CAM theo mô hình:",
+                    "Bản đồ nhiệt chú ý Grad-CAM (CNN Kaggle Main):",
                     cam_labels,
                     index=0,
                     key=f"{key_prefix}_gradcam_sel",
                 )
                 sel_rec = next(r for r in dl_preds if r["Model"] == sel_cam_name)
                 m, arch, mode, _, device = sel_rec["dl_bundle"]
-                cam_bgr, cam_lbl, cam_probs = compute_gradcam(
-                    m,
-                    arch,
-                    work_bgr,
-                    mode=mode,
-                    device=device,
-                    ref_stats=ref_stats,
-                    color_strength=color_strength,
-                )
+                cam_bgr, cam_lbl, cam_probs = compute_gradcam(m, arch, work_bgr, mode=mode, device=device)
                 c_in, c_hm = st.columns(2)
                 c_in.image(
                     bgr_to_rgb(sel_rec["proc_bgr"]),
@@ -860,12 +660,11 @@ def render_analysis_view(
                     width="stretch",
                 )
             else:
-                st.info("Chọn ít nhất một mô hình Deep Learning ở thanh bên trái để hiển thị bản đồ nhiệt Grad-CAM.")
+                st.info("Chọn thêm ít nhất một mô hình CNN ở thanh bên trái để hiển thị Grad-CAM.")
 
     # ---------------- Section 2: Step-by-Step Image Processing Pipeline ----------------
     pipe_title_map = {
-        "adaptive": "Adaptive Multi-source Pipeline (Đồng bộ BCCD + PBC + Raabin)",
-        "improved_1_4": "Pipeline Cải tiến Mục 1.4 (Khử góc đen + Phân đoạn Song vùng)",
+        "improved_1_4": "Pipeline Cải tiến Mục 1.4 của Đức (Khử góc đen + Phân đoạn Song vùng)",
         "classic_1_3": "Pipeline Gốc Mục 1.3 (Bilateral + CLAHE + Watershed)",
     }
     st.markdown(
@@ -873,7 +672,6 @@ def render_analysis_view(
         unsafe_allow_html=True,
     )
 
-    # KPI strip for image enhancement & segmentation metrics
     kpi_cards = "".join(
         f'<div class="kpi-box"><div class="kpi-title">{k}</div><div class="kpi-val">{v}</div></div>'
         for k, v in pipe_out["stats"].items()
@@ -889,7 +687,7 @@ def render_analysis_view(
 
     # ---------------- Section 3: Multi-Model Comparison Table ----------------
     if preds:
-        st.markdown('<div class="section-heading">3. Đối sánh Đa mô hình trên ảnh hiện tại</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-heading">3. Đối sánh các Mô hình trên nhánh main</div>', unsafe_allow_html=True)
         rows = []
         for r in preds:
             row_dict = {
@@ -907,73 +705,17 @@ def render_analysis_view(
 
 
 # ---------------------------------------------------------------------------
-# Tab 2: Experimental Benchmarks & Report Figures
+# Tab 2: Main Branch Experimental Benchmarks & Report Figures
 # ---------------------------------------------------------------------------
 def render_benchmark_tab():
     out_dir = PROJECT_ROOT / "outputs"
 
-    st.markdown('<div class="section-heading">1. Bảng kết quả Thực nghiệm Đa nguồn (BCCD + PBC + Raabin — 3,864 ảnh Test)</div>', unsafe_allow_html=True)
-    ms_rows = []
-    per_src_rows = []
+    st.markdown('<div class="section-heading">1. Kết quả Thực nghiệm Cải tiến Mục 1.4 & Mục 2.2 (Đức — 12,444 ảnh Kaggle)</div>', unsafe_allow_html=True)
+    cls_csv = out_dir / "experiments_2_2" / "table_classification_comparison.csv"
+    if cls_csv.exists():
+        st.dataframe(pd.read_csv(cls_csv), width="stretch", hide_index=True)
 
-    ms_cnn_p = out_dir / "colab_multisource_metrics.json"
-    if ms_cnn_p.exists():
-        data = json.loads(ms_cnn_p.read_text(encoding="utf-8"))
-        for name, m in data.items():
-            ms_rows.append(
-                {
-                    "Mô hình": name,
-                    "Test Accuracy (%)": round(m.get("test_accuracy", 0) * 100, 2),
-                    "Macro Precision (%)": round(m.get("test_precision_macro", 0) * 100, 2),
-                    "Macro Recall (%)": round(m.get("test_recall_macro", 0) * 100, 2),
-                    "Macro F1 (%)": round(m.get("test_f1_macro", 0) * 100, 2),
-                }
-            )
-            ps = m.get("per_source", {})
-            per_src_rows.append(
-                {
-                    "Mô hình": name,
-                    "BCCD Acc (%)": round(ps.get("BCCD", {}).get("accuracy", 0) * 100, 2),
-                    "PBC Acc (%)": round(ps.get("PBC", {}).get("accuracy", 0) * 100, 2),
-                    "Raabin Acc (%)": round(ps.get("Raabin", {}).get("accuracy", 0) * 100, 2),
-                    "Tổng Macro-F1 (%)": round(m.get("test_f1_macro", 0) * 100, 2),
-                }
-            )
-
-    ms_14_p = out_dir / "colab_improved_1_4_multisource_metrics.json"
-    if ms_14_p.exists():
-        data = json.loads(ms_14_p.read_text(encoding="utf-8"))
-        for name, m in data.items():
-            ms_rows.append(
-                {
-                    "Mô hình": name,
-                    "Test Accuracy (%)": round(m.get("test_accuracy", 0) * 100, 2),
-                    "Macro Precision (%)": "-",
-                    "Macro Recall (%)": "-",
-                    "Macro F1 (%)": round(m.get("test_f1_macro", 0) * 100, 2),
-                }
-            )
-            ps = m.get("per_source", {})
-            per_src_rows.append(
-                {
-                    "Mô hình": name,
-                    "BCCD Acc (%)": round(ps.get("BCCD", {}).get("accuracy", 0) * 100, 2),
-                    "PBC Acc (%)": round(ps.get("PBC", {}).get("accuracy", 0) * 100, 2),
-                    "Raabin Acc (%)": round(ps.get("Raabin", {}).get("accuracy", 0) * 100, 2),
-                    "Tổng Macro-F1 (%)": round(m.get("test_f1_macro", 0) * 100, 2),
-                }
-            )
-
-    if ms_rows:
-        c1, c2 = st.columns(2)
-        with c1:
-            st.caption("Tổng hợp Accuracy & Macro-F1 đa nguồn")
-            st.dataframe(pd.DataFrame(ms_rows), width="stretch", hide_index=True)
-        with c2:
-            st.caption("Chi tiết Độ chính xác phân tách theo từng bệnh viện / bộ dữ liệu")
-            st.dataframe(pd.DataFrame(per_src_rows), width="stretch", hide_index=True)
-
-    st.markdown('<div class="section-heading">2. Bảng kết quả Thực nghiệm Tập chuẩn Kaggle Blood Cells (Main)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-heading">2. Kết quả Baseline ML & Deep Learning CNN (Kaggle Blood Cells)</div>', unsafe_allow_html=True)
     main_rows = []
     for fname, group in [
         ("baseline_ml_metrics.json", "Baseline ML"),
@@ -1000,17 +742,15 @@ def render_benchmark_tab():
     st.markdown('<div class="section-heading">3. Thư viện Hình minh họa 300 DPI phục vụ Báo cáo</div>', unsafe_allow_html=True)
     fig_root = out_dir / "figures"
     gallery_groups = {
-        "Sơ đồ Pipeline & Chuẩn hóa Đa nguồn": [
+        "Sơ đồ Pipeline & Các bước Xử lý ảnh (1.1 – 1.3)": [
             fig_root / "02_preprocessing" / "overall_pipeline_architecture.png",
-            fig_root / "02_preprocessing" / "multisource_adaptive_standardization.png",
             fig_root / "02_preprocessing" / "pipeline_steps_4_classes.png",
         ],
-        "Ma trận nhầm lẫn & Grad-CAM": [
-            fig_root / "03_classification" / "multisource_cnn_confusion_matrices.png",
+        "Ma trận nhầm lẫn & Grad-CAM (Kaggle Main)": [
             fig_root / "03_classification" / "colab_wbc_confusion_matrices.png",
             fig_root / "03_classification" / "gradcam_resnet50_fixed_roi.png",
         ],
-        "Cải tiến Mục 1.4 & Đánh giá Mục 2.2 / 2.3": sorted((fig_root / "05_improvements").glob("*.png"))
+        "Cải tiến Mục 1.4 & Đánh giá Mục 2.2 / 2.3 (Đức)": sorted((fig_root / "05_improvements").glob("*.png"))
         + sorted((fig_root / "06_evaluation_2_2").glob("*.png"))[:4]
         + sorted((fig_root / "07_error_analysis_2_3").glob("*.png"))[:2],
     }
@@ -1023,8 +763,6 @@ def render_benchmark_tab():
             cols = st.columns(len(pair))
             for c, img_p in zip(cols, pair):
                 c.image(str(img_p), caption=img_p.name, width="stretch")
-    else:
-        st.info("Chưa tìm thấy hình minh họa trong nhóm này.")
 
 
 # ---------------------------------------------------------------------------
@@ -1033,25 +771,22 @@ def render_benchmark_tab():
 def main():
     inject_custom_css()
     available_models = get_available_models()
-    ref_stats = get_ref_stats()
-    sample_datasets = load_sample_datasets()
+    df_test = load_kaggle_test_df()
 
-    n_ms = sum(1 for m in available_models if "Multi-source" in m["group"] or m["kind"] == "histgb")
-    n_main = sum(1 for m in available_models if "Main" in m["group"])
     device_lbl = "CUDA GPU" if (TORCH_AVAILABLE and torch.cuda.is_available()) else "CPU"
-
     st.markdown(
         f"""
         <div class="hero-banner">
-            <h1>🔬 Hệ thống Phân tích & Phân loại 4 dòng Bạch cầu (WBC Hematology AI)</h1>
+            <h1>🔬 WBC Hematology AI — Phiên bản Gốc Kaggle (main • 93.81% Acc)</h1>
             <p>
-                Trực quan hóa toàn trình Pipeline Xử lý ảnh số (Tiền xử lý • Chuẩn hóa màu Reinhard • Phân đoạn Song vùng Nhân–Bào tương • Watershed • ROI)
-                kết hợp nhận dạng Đa mô hình (<b>ResNet50+CBAM 99.38%</b>, <b>MobileNetV2</b>, <b>ResNet50</b>, <b>HistGB 418 đặc trưng</b>) và <b>Grad-CAM</b>.
+                Nhánh <b>main</b> (Single-source Kaggle <code>blood-cells</code> 12,444 ảnh) — Sử dụng bộ não gốc gồm
+                <b>Improved 1.4 HistGB của Đức (418 đặc trưng Huyết học — 93.81% Acc)</b> cùng <b>4 mô hình CNN Kaggle</b>
+                (MobileNetV2 / ResNet50 ~88.5–89.9%) và Grad-CAM.
             </p>
             <div class="pill-row">
                 <span class="pill">4 Lớp: Eosinophil • Lymphocyte • Monocyte • Neutrophil</span>
-                <span class="pill">Multi-source: {n_ms} models</span>
-                <span class="pill">Kaggle Main: {n_main} models</span>
+                <span class="pill">Bộ não Main: {len(available_models)} models (Max 93.81% Acc)</span>
+                <span class="pill">Nguồn: Kaggle Blood Cells (12,444 ảnh)</span>
                 <span class="pill">Thiết bị: {device_lbl}</span>
             </div>
         </div>
@@ -1061,13 +796,12 @@ def main():
 
     # ---------------- Sidebar Controls ----------------
     with st.sidebar:
-        st.header("⚙️ Cấu hình Xử lý ảnh")
+        st.header("⚙️ Cấu hình Pipeline (Main)")
         pipe_choice = st.selectbox(
             "Pipeline hiển thị từng bước:",
             [
-                ("adaptive", "Adaptive Multi-source (Khuyên dùng)"),
-                ("improved_1_4", "Cải tiến Mục 1.4 (Dual-Zone)"),
-                ("classic_1_3", "Gốc Mục 1.3 (Watershed)"),
+                ("improved_1_4", "Cải tiến Mục 1.4 (Khử góc đen + Dual-Zone)"),
+                ("classic_1_3", "Gốc Mục 1.3 (Bilateral + CLAHE + Watershed)"),
             ],
             format_func=lambda x: x[1],
             index=0,
@@ -1079,28 +813,30 @@ def main():
             index=0,
         )
         clip_limit = st.slider("CLAHE clipLimit (kênh L*)", 1.0, 5.0, 2.0, 0.1)
-        color_strength = st.slider(
-            "Cường độ chuẩn hóa màu Reinhard",
-            0.0,
-            1.0,
-            0.85,
-            0.05,
-            help="Đồng bộ tông màu thuốc nhuộm Giemsa/Wright giữa nhiều nguồn kính hiển vi (CIE-Lab).",
-        )
-        use_tta = st.toggle("Bật TTA (3× Flip) cho Adaptive CNN", value=True)
 
         st.divider()
-        st.header("🧠 Chọn Mô hình Nhận dạng")
-        run_all = st.checkbox("Chạy toàn bộ mô hình khả dụng", value=False)
+        st.header("🧠 Chọn Mô hình Nhánh Main")
+        preset = st.radio(
+            "Bộ chọn nhanh:",
+            [
+                "Mặc định (Đức 1.4 93.8% + Top 3 CNN)",
+                "Tất cả mô hình nhánh main",
+                "Tùy chọn thủ công",
+            ],
+            index=0,
+        )
         all_labels = [m["label"] for m in available_models]
-        default_labels = [m["label"] for m in available_models if m["default"]] or all_labels[:2]
+        default_labels = [m["label"] for m in available_models if m["default"]] or all_labels[:3]
 
-        if run_all:
+        if preset == "Mặc định (Đức 1.4 93.8% + Top 3 CNN)":
+            selected_labels = default_labels
+            st.caption(f"Đang dùng **{len(selected_labels)}** mô hình gốc nhánh main (chủ lực: Improved 1.4 HistGB 93.81%).")
+        elif preset == "Tất cả mô hình nhánh main":
             selected_labels = all_labels
-            st.caption(f"Đang chọn tất cả **{len(all_labels)}** mô hình.")
+            st.caption(f"Đang chạy toàn bộ **{len(all_labels)}** mô hình nhánh main.")
         else:
             selected_labels = st.multiselect(
-                "Mô hình đối sánh (mô hình đầu tiên là dự đoán chính):",
+                "Chọn mô hình đối sánh (mô hình đầu là dự đoán chính):",
                 options=all_labels,
                 default=default_labels,
             )
@@ -1122,7 +858,7 @@ def main():
             "Chọn nguồn dữ liệu đầu vào:",
             [
                 "🖼️ Tải ảnh từ máy",
-                "🧪 Chọn ảnh mẫu Test",
+                "🧪 Chọn ảnh mẫu Test (Kaggle)",
                 "📷 Camera (Chụp ảnh / Live)",
                 "🎞️ Video (.mp4 / .avi / .mov)",
             ],
@@ -1148,33 +884,21 @@ def main():
                         pipe_choice,
                         denoise_method,
                         clip_limit,
-                        color_strength,
-                        use_tta,
                         pert_key,
-                        ref_stats,
                         ground_truth=None,
                         key_prefix="upload",
                     )
             else:
-                st.info("👆 Hãy tải lên một ảnh tế bào bạch cầu (từ máy tính hoặc kính hiển vi), hoặc chuyển sang mục **🧪 Chọn ảnh mẫu Test** để thử ngay!")
+                st.info("👆 Hãy tải lên một ảnh tế bào bạch cầu, hoặc chuyển sang mục **🧪 Chọn ảnh mẫu Test (Kaggle)** để thử ngay!")
 
-        # ---- Mode 2: Sample from Test sets ----
+        # ---- Mode 2: Sample from Kaggle Test ----
         elif input_mode.startswith("🧪"):
-            if not sample_datasets:
-                st.warning("Chưa tìm thấy tập mẫu `data/processed/multisource_test.csv` hoặc `data/processed/test.csv`.")
+            if df_test is None or len(df_test) == 0:
+                st.warning("Chưa tìm thấy `data/processed/test.csv`.")
             else:
-                c_ds, c_src, c_cls, c_idx = st.columns([1.4, 1.0, 1.0, 1.2])
-                ds_name = c_ds.selectbox("Bộ dữ liệu mẫu:", list(sample_datasets.keys()))
-                df_ds = sample_datasets[ds_name]
-
-                sources = sorted(df_ds["source"].dropna().unique().tolist()) if "source" in df_ds.columns else ["All"]
-                sel_src = c_src.selectbox("Nguồn ảnh:", sources)
-                sub_src = df_ds[df_ds["source"] == sel_src] if "source" in df_ds.columns else df_ds
-
-                avail_cls = [c for c in WBC_CLASSES if c in sub_src["label"].values]
-                sel_cls = c_cls.selectbox("Dòng bạch cầu (GT):", avail_cls)
-                sub = sub_src[sub_src["label"] == sel_cls].reset_index(drop=True)
-
+                c_cls, c_idx = st.columns([1.0, 1.5])
+                sel_cls = c_cls.selectbox("Dòng bạch cầu (Ground Truth):", WBC_CLASSES)
+                sub = df_test[df_test["label"] == sel_cls].reset_index(drop=True)
                 max_idx = max(0, min(99, len(sub) - 1))
                 sample_idx = c_idx.slider(f"Ảnh mẫu (0–{max_idx})", 0, max_idx, 0) if max_idx > 0 else 0
 
@@ -1186,7 +910,7 @@ def main():
                         img_bgr = cv2.imdecode(data_bytes, cv2.IMREAD_COLOR)
                         if img_bgr is not None:
                             st.caption(
-                                f"Mẫu: **{img_path.name}** | Nguồn: **{sel_src}** | "
+                                f"Mẫu: **{img_path.name}** | Tập: **Kaggle Test** | "
                                 f"Nhãn thực tế (GT): **{sel_cls}** | Kích thước: `{img_bgr.shape[1]}×{img_bgr.shape[0]}` px"
                             )
                             render_analysis_view(
@@ -1195,20 +919,14 @@ def main():
                                 pipe_choice,
                                 denoise_method,
                                 clip_limit,
-                                color_strength,
-                                use_tta,
                                 pert_key,
-                                ref_stats,
                                 ground_truth=sel_cls,
                                 key_prefix="sample",
                             )
                         else:
                             st.error(f"Không đọc được ảnh tại `{img_path}`.")
                     else:
-                        st.error(
-                            "Không tìm thấy tệp ảnh mẫu trên ổ đĩa. Hãy chạy `python src/download_data.py` "
-                            "hoặc dùng chế độ **Tải ảnh từ máy**."
-                        )
+                        st.error("Không tìm thấy tệp ảnh trên ổ đĩa. Hãy chạy `python src/download_data.py` hoặc tải ảnh từ máy.")
 
         # ---- Mode 3: Camera ----
         elif input_mode.startswith("📷"):
@@ -1229,10 +947,7 @@ def main():
                             pipe_choice,
                             denoise_method,
                             clip_limit,
-                            color_strength,
-                            use_tta,
                             pert_key,
-                            ref_stats,
                             ground_truth=None,
                             key_prefix="camera",
                         )
@@ -1240,7 +955,6 @@ def main():
                 c_dev, c_btn = st.columns([1, 2])
                 dev_id = c_dev.number_input("Camera Device ID", min_value=0, max_value=5, value=0)
                 run_live = c_btn.toggle("Bật luồng Webcam trực tiếp", value=False)
-                # Ưu tiên model nhẹ nhất trong danh sách đang chọn để đạt FPS cao
                 live_entry = next(
                     (e for e in selected_entries if "mobilenet" in e["id"]),
                     selected_entries[0] if selected_entries else None,
@@ -1252,7 +966,7 @@ def main():
                 if run_live:
                     cap = cv2.VideoCapture(int(dev_id))
                     if not cap.isOpened():
-                        st.error(f"Không mở được Webcam (Device {dev_id}). Hãy kiểm tra thiết bị hoặc dùng chế độ Chụp ảnh trình duyệt.")
+                        st.error(f"Không mở được Webcam (Device {dev_id}).")
                     else:
                         try:
                             while run_live:
@@ -1260,9 +974,7 @@ def main():
                                 if not ret:
                                     break
                                 work = apply_perturbation(frame, pert_key)
-                                pipe_out = run_visual_pipeline(
-                                    work, pipe_choice, denoise_method, clip_limit, color_strength, ref_stats
-                                )
+                                pipe_out = run_visual_pipeline(work, pipe_choice, denoise_method, clip_limit)
                                 combined = np.hstack(
                                     [
                                         cv2.resize(work, (320, 240)),
@@ -1272,13 +984,11 @@ def main():
                                 )
                                 frame_placeholder.image(
                                     bgr_to_rgb(combined),
-                                    caption="Trái: Đầu vào | Giữa: Chuẩn hóa + CLAHE | Phải: Phân đoạn & Tâm tế bào",
+                                    caption="Trái: Đầu vào | Giữa: CLAHE | Phải: Phân đoạn & Tâm tế bào",
                                     width="stretch",
                                 )
                                 if live_entry:
-                                    res = run_selected_models(
-                                        work, [live_entry], ref_stats, use_tta=False, color_strength=color_strength
-                                    )[0]
+                                    res = run_selected_models(work, [live_entry])[0]
                                     info_placeholder.success(
                                         f"**{res['Model']}** → **{res['Dự đoán']}** "
                                         f"({res['Độ tin cậy (%)']:.1f}% | {res['Thời gian (ms)']:.0f} ms)"
@@ -1314,13 +1024,7 @@ def main():
                             if frame_idx % stride == 0:
                                 sampled_frames.append((frame_idx, frame))
                                 work = apply_perturbation(frame, pert_key)
-                                preds = run_selected_models(
-                                    work,
-                                    selected_entries,
-                                    ref_stats,
-                                    use_tta=False,
-                                    color_strength=color_strength,
-                                )
+                                preds = run_selected_models(work, selected_entries)
                                 rec = {"Frame": frame_idx}
                                 for p_rec in preds:
                                     rec[p_rec["Model"]] = f"{p_rec['Dự đoán']} ({p_rec['Độ tin cậy (%)']:.1f}%)"
@@ -1347,10 +1051,7 @@ def main():
                             pipe_choice,
                             denoise_method,
                             clip_limit,
-                            color_strength,
-                            use_tta,
                             pert_key,
-                            ref_stats,
                             ground_truth=None,
                             key_prefix=f"vid_{f_num}",
                         )
