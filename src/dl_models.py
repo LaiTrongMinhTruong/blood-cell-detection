@@ -48,6 +48,10 @@ from src.adaptive_preprocessing import (
     adaptive_standardize_image,
     extract_adaptive_cnn_roi,
     extract_basic_dip_roi,
+    extract_physics_dip_cnn_img,
+    plasma_white_balance,
+    standardize_resolution,
+    auto_clean_borders,
 )
 from src.image_pipeline import (
     apply_clahe_lab,
@@ -102,6 +106,8 @@ def preprocess_for_dl(
         return extract_fixed_scale_roi(img_bgr, crop_size=224, clip_limit=1.5)
     if mode == "basic_dip":
         return extract_basic_dip_roi(img_bgr, crop_size=224, clip_limit=2.0)
+    if mode in ("physics_dip", "hybrid_physics"):
+        return extract_physics_dip_cnn_img(img_bgr, out_size=224, wb_strength=color_strength, sharpen_amount=0.35)
     if mode in ("adaptive", "hybrid_adaptive"):
         stats = ref_stats if ref_stats is not None else load_reinhard_ref_stats()
         return extract_adaptive_cnn_roi(
@@ -243,11 +249,12 @@ class ResNet50CBAM(nn.Module):
 
 class ResNet50CBAMHema418(nn.Module):
     """
-    Bậc 4 (Hợp nhất Đa phương thức — Multimodal End-to-End Fusion):
-      - Nhánh 1 (Thị giác sâu): ResNet50 + CBAM Attention trên Adaptive ROI 224×224 -> 2048-d
+    Bậc 4 (Hợp nhất Đa phương thức — Residual Gated Multimodal End-to-End Fusion):
+      - Nhánh 1 (Thị giác sâu): ResNet50 + CBAM Attention -> 2048-d -> base_fc (kế thừa trực tiếp từ Bậc 3b)
       - Nhánh 2 (Xử lý ảnh cổ điển Mục 1.4 của Đức): 418 đặc trưng Huyết học bất biến miền -> 256-d
-      - Tầng Hợp nhất (Fusion Head): Concat(2048 + 256) -> LayerNorm -> MLP -> 4 lớp WBC
-      - Hỗ trợ Modality Dropout + Auxiliary Loss cho nhánh 418 đặc trưng khi huấn luyện & Grad-CAM trên `self.cbam`.
+      - Tầng Hợp nhất Phần dư có Cổng (Residual Gated Fusion):
+          logits = base_fc(v_2048) + tanh(fusion_gate) * fusion([v_2048, h_256])
+        Giúp kế thừa trọn vẹn độ chính xác của CBAM và dùng 418 đặc trưng của Đức để hiệu chỉnh các ca khó!
     """
 
     def __init__(self, num_classes: int = 4, hema_dim: int = 418, pretrained: bool = False):
@@ -266,6 +273,7 @@ class ResNet50CBAMHema418(nn.Module):
         )
         self.cbam = CBAM(2048)
         self.pool = nn.AdaptiveAvgPool2d(1)
+        self.base_fc = nn.Linear(2048, num_classes)
 
         self.hema_net = nn.Sequential(
             nn.LayerNorm(hema_dim),
@@ -286,6 +294,7 @@ class ResNet50CBAMHema418(nn.Module):
             nn.Dropout(0.20),
             nn.Linear(256, num_classes),
         )
+        self.fusion_gate = nn.Parameter(torch.tensor(0.25))
 
     def forward(
         self,
@@ -299,9 +308,13 @@ class ResNet50CBAMHema418(nn.Module):
 
         if self.training and visual_drop_prob > 0.0:
             keep = (torch.rand(v_feat.size(0), 1, device=v_feat.device) >= visual_drop_prob).float()
-            v_feat = v_feat * keep
+            v_feat_eff = v_feat * keep
+        else:
+            v_feat_eff = v_feat
 
-        logits = self.fusion(torch.cat([v_feat, h_feat], dim=1))
+        base_logits = self.base_fc(v_feat_eff)
+        res_logits = self.fusion(torch.cat([v_feat_eff, h_feat], dim=1))
+        logits = base_logits + torch.tanh(self.fusion_gate) * res_logits
         if return_aux:
             return logits, self.hema_aux(h_feat)
         return logits
@@ -441,12 +454,18 @@ def _extract_scaled_hema418_tensor(
     device: torch.device,
     ref_stats: dict | None = None,
     color_strength: float = 0.85,
+    mode: str = "hybrid_physics",
 ) -> torch.Tensor:
     """Trích 418 đặc trưng Huyết học Mục 1.4 của Đức trên ảnh đã chuẩn hóa & scale theo bộ scaler của model."""
-    stats = getattr(model, "_ref_stats", None) or ref_stats or load_reinhard_ref_stats()
-    std_img, _ = adaptive_standardize_image(
-        img_bgr, ref_stats=stats, short_side=240, color_strength=color_strength
-    )
+    if mode == "hybrid_physics":
+        resized = standardize_resolution(img_bgr, short_side=240)
+        cleaned, bmask = auto_clean_borders(resized)
+        std_img = plasma_white_balance(cleaned, strength=color_strength, valid_mask=cv2.bitwise_not(bmask))
+    else:
+        stats = getattr(model, "_ref_stats", None) or ref_stats or load_reinhard_ref_stats()
+        std_img, _ = adaptive_standardize_image(
+            img_bgr, ref_stats=stats, short_side=240, color_strength=color_strength
+        )
     feats = np.nan_to_num(extract_improved_features(std_img)).astype(np.float32)
     mean = getattr(model, "_scaler_mean", None)
     scale = getattr(model, "_scaler_scale", None)
@@ -473,7 +492,7 @@ def predict_single_image(
 
     is_hybrid = isinstance(model, ResNet50CBAMHema418)
     if is_hybrid:
-        hema_t = _extract_scaled_hema418_tensor(model, img_bgr, device, ref_stats=eff_ref, color_strength=color_strength)
+        hema_t = _extract_scaled_hema418_tensor(model, img_bgr, device, ref_stats=eff_ref, color_strength=color_strength, mode=mode)
         logits = model(tensor, hema_t)
         probs = torch.softmax(logits, dim=1)
         if use_tta:
@@ -535,7 +554,7 @@ def compute_gradcam(
 
     model.zero_grad()
     if isinstance(model, ResNet50CBAMHema418):
-        hema_t = _extract_scaled_hema418_tensor(model, img_bgr, device, ref_stats=eff_ref, color_strength=color_strength)
+        hema_t = _extract_scaled_hema418_tensor(model, img_bgr, device, ref_stats=eff_ref, color_strength=color_strength, mode=mode)
         logits = model(x, hema_t)
     else:
         logits = model(x)

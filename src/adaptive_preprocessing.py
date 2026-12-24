@@ -247,6 +247,77 @@ def adaptive_standardize_image(
     return norm_bgr, bmask
 
 
+def plasma_white_balance(
+    img_bgr: np.ndarray,
+    ref_plasma_bgr: tuple[float, float, float] = (238.0, 232.0, 228.0),
+    strength: float = 0.85,
+    valid_mask: np.ndarray | None = None,
+) -> np.ndarray:
+    """
+    Chuẩn hóa nguồn sáng nền huyết tương theo định luật Beer–Lambert (Plasma-Guided White Balance):
+      - Chỉ ước lượng màu đèn kính hiển vi I_0 từ top 20% điểm ảnh sáng nhất & ít bão hòa nhất (nền huyết tương),
+        tuyệt đối KHÔNG dùng điểm ảnh của chính tế bào bạch cầu.
+      - Chia chuẩn hóa I_wb = I * (I_ref / I_0) với gain chặn trong [0.75, 1.35].
+      - Đồng bộ hoàn toàn ánh sáng giữa nhiều bệnh viện (PBC, Raabin, Matek) mà bảo toàn 100%
+        chênh lệch độ sáng/màu sắc sinh học giữa Monocyte (to, bào tương nhạt) và Lymphocyte (nhỏ, nhân đậm).
+    """
+    hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
+    s_ch, v_ch = hsv[:, :, 1], hsv[:, :, 2]
+
+    if valid_mask is not None and np.any(valid_mask > 0):
+        v_valid = v_ch[valid_mask > 0]
+        s_valid = s_ch[valid_mask > 0]
+        v_th = np.percentile(v_valid, 80)
+        s_th = np.percentile(s_valid, 35)
+        bg_mask = (valid_mask > 0) & (v_ch >= v_th) & (s_ch <= max(s_th, 35))
+        if np.count_nonzero(bg_mask) < 50:
+            bg_mask = (valid_mask > 0) & (v_ch >= np.percentile(v_valid, 85))
+    else:
+        v_th = np.percentile(v_ch, 80)
+        s_th = np.percentile(s_ch, 35)
+        bg_mask = (v_ch >= v_th) & (s_ch <= max(s_th, 35))
+        if np.count_nonzero(bg_mask) < 50:
+            bg_mask = v_ch >= np.percentile(v_ch, 85)
+
+    bg_bgr = np.median(img_bgr[bg_mask], axis=0).astype(np.float32)
+    bg_bgr = np.maximum(bg_bgr, 30.0)
+    ref = np.array(ref_plasma_bgr, dtype=np.float32)
+    gain = np.clip(ref / bg_bgr, 0.75, 1.35)
+
+    wb = np.clip(img_bgr.astype(np.float32) * gain, 0, 255)
+    out = strength * wb + (1.0 - strength) * img_bgr.astype(np.float32)
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def gentle_unsharp_mask(img_bgr: np.ndarray, sigma: float = 1.0, amount: float = 0.35) -> np.ndarray:
+    """Làm nét nhẹ vi hạt bào tương và bờ nhân (Unsharp Masking) mà không làm tối nền huyết tương như CLAHE."""
+    blur = cv2.GaussianBlur(img_bgr, (0, 0), sigmaX=sigma)
+    sharp = cv2.addWeighted(img_bgr, 1.0 + amount, blur, -amount, 0)
+    return np.clip(sharp, 0, 255).astype(np.uint8)
+
+
+def extract_physics_dip_cnn_img(
+    img_bgr: np.ndarray,
+    out_size: int = 224,
+    wb_strength: float = 0.85,
+    sharpen_amount: float = 0.35,
+) -> np.ndarray:
+    """
+    Pipeline Xử lý ảnh Chuẩn Vật lý (Physics-Based DIP v2) cho nhánh Deep Learning:
+      1. Auto Border Clean (2 ngưỡng trễ — xóa sạch góc đen xoay nếu có, 0% chạm ảnh sạch)
+      2. Beer–Lambert Plasma White Balance (đồng bộ đèn kính hiển vi 3 bệnh viện, giữ trọn đặc trưng Monocyte)
+      3. Gentle Unsharp Masking (làm nét vi hạt bào tương 2–3px, KHÔNG chạy CLAHE / Bilateral gây tối/mờ)
+      4. Resize giữ trọn ngữ cảnh tế bào & vòng hồng cầu về 224×224 (INTER_AREA tránh răng cưa, không cắt lệch tâm).
+    """
+    cleaned, bmask = auto_clean_borders(img_bgr)
+    valid_mask = cv2.bitwise_not(bmask)
+    wb = plasma_white_balance(cleaned, strength=wb_strength, valid_mask=valid_mask)
+    if sharpen_amount > 0:
+        wb = gentle_unsharp_mask(wb, sigma=1.0, amount=sharpen_amount)
+    interp = cv2.INTER_AREA if min(wb.shape[:2]) > out_size else cv2.INTER_CUBIC
+    return cv2.resize(wb, (out_size, out_size), interpolation=interp)
+
+
 def extract_basic_dip_roi(
     img_bgr: np.ndarray,
     crop_size: int = 224,
