@@ -247,6 +247,47 @@ def adaptive_standardize_image(
     return norm_bgr, bmask
 
 
+def extract_basic_dip_roi(
+    img_bgr: np.ndarray,
+    crop_size: int = 224,
+    clip_limit: float = 2.0,
+) -> np.ndarray:
+    """
+    Pipeline Xử lý ảnh Cơ bản (Bậc 2 — Basic DIP, KHÔNG có Reinhard Color Normalization):
+      1. Chuẩn hóa tỉ lệ không gian (short_side=240) + Tự động khử viền đen
+      2. Khử nhiễu Bilateral (d=7, sigma=50) + CLAHE kênh L* (clipLimit=2.0)
+      3. Tìm tâm cụm nhân bạch cầu -> Cắt ô vuông 224×224 quanh tâm với BORDER_REFLECT_101.
+    """
+    resized = standardize_resolution(img_bgr, short_side=240)
+    cleaned, bmask = auto_clean_borders(resized)
+    denoised = cv2.bilateralFilter(cleaned, d=7, sigmaColor=50, sigmaSpace=50)
+    lab = cv2.cvtColor(denoised, cv2.COLOR_BGR2LAB)
+    l_ch, a_ch, b_ch = cv2.split(lab)
+    l_enh = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=(8, 8)).apply(l_ch)
+    enhanced = cv2.cvtColor(cv2.merge((l_enh, a_ch, b_ch)), cv2.COLOR_LAB2BGR)
+
+    cx, cy, _ = locate_wbc_center(cleaned, border_mask=bmask)
+    h, w = enhanced.shape[:2]
+    half = crop_size // 2
+    x1, y1 = cx - half, cy - half
+    x2, y2 = x1 + crop_size, y1 + crop_size
+
+    pad_l = max(0, -x1)
+    pad_t = max(0, -y1)
+    pad_r = max(0, x2 - w)
+    pad_b = max(0, y2 - h)
+
+    if any(p > 0 for p in (pad_l, pad_t, pad_r, pad_b)):
+        padded = cv2.copyMakeBorder(enhanced, pad_t, pad_b, pad_l, pad_r, cv2.BORDER_REFLECT_101)
+        roi = padded[y1 + pad_t : y2 + pad_t, x1 + pad_l : x2 + pad_l]
+    else:
+        roi = enhanced[y1:y2, x1:x2]
+
+    if roi.shape[0] != crop_size or roi.shape[1] != crop_size:
+        roi = cv2.resize(roi, (crop_size, crop_size), interpolation=cv2.INTER_AREA)
+    return roi
+
+
 def extract_adaptive_cnn_roi(
     img_bgr: np.ndarray,
     ref_stats: dict | None = None,
@@ -317,8 +358,9 @@ def visualize_multisource_standardization(
         "3. Reinhard Stain Normalize",
         "4. Standardized ROI (224×224)",
     ]
+    src_title = " – ".join(samples_by_source.keys())
     fig.suptitle(
-        "Minh họa Adaptive Unified Pipeline: Đồng bộ hóa ảnh đa nguồn (BCCD – PBC – Raabin)",
+        f"Minh họa Adaptive Unified Pipeline: Đồng bộ hóa ảnh đa bệnh viện ({src_title})",
         fontsize=13.5,
         fontweight="bold",
     )

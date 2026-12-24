@@ -1,12 +1,15 @@
 """
-Mục 2.1 (Nâng cấp Đa nguồn – Multi-Source): Tải & liên kết 3 nguồn dữ liệu Bạch cầu chuẩn quốc tế.
-  1. BCCD / Kaggle Blood Cells : paultimothymooney/blood-cells (chỉ trích 348 ảnh tiêu bản gốc không trùng xoay)
-  2. PBC Barcelona (DM96)      : unclesamulus/blood-cells-image-dataset (~9,080 ảnh gốc thật 4 lớp WBC)
-  3. Raabin-WBC (2022)         : s-airlab/raabinwbc-microscopic-blood-cell-dataset (~14,213 ảnh gốc thật 4 lớp WBC)
+Mục 2.1 (Nâng cấp Cross-Domain Đa bệnh viện): Tải & liên kết 3 bộ dữ liệu Bạch cầu chuẩn y khoa quốc tế.
+  - Tập Train + Val (2 bệnh viện độc lập):
+      1. PBC Barcelona (DM96, Tây Ban Nha) : unclesamulus/blood-cells-image-dataset (~9,080 ảnh 4 lớp WBC)
+      2. Raabin-WBC (Iran, 2022)           : raabindata/raabin-wbc (~16,332 ảnh 4 lớp WBC)
+  - Tập Test Độc lập ngoài miền (Unseen Hospital Test):
+      3. Matek / Munich AML-LMU (Đức, 2019): umarsani1605/aml-cytomorphology-2 (~14,743 ảnh 4 lớp WBC: EOS, LYT, MON, NGS+NGB)
 
-LƯU Ý: Chạy script này khi có Wi-Fi hoặc chạy trực tiếp trên Google Colab (tốc độ cao, không tốn 4G).
-Hỗ trợ tải từng nguồn riêng lẻ qua cờ CLI:
-  python src/download_multisource.py --sources bccd pbc raabin
+(Đã loại bỏ hoàn toàn bộ BCCD do số lượng tế bào gốc quá ít và có nhiễu đánh nhãn.)
+
+Cách chạy:
+  python src/download_multisource.py --sources pbc raabin matek
 """
 
 import argparse
@@ -18,13 +21,8 @@ import kagglehub
 
 
 SOURCES_CONFIG = {
-    "bccd": {
-        "name": "BCCD / Kaggle Blood Cells",
-        "slugs": ["paultimothymooney/blood-cells"],
-        "dst_dirname": "blood-cells-full",
-    },
     "pbc": {
-        "name": "PBC Barcelona (Acevedo et al., CellaVision DM96)",
+        "name": "PBC Barcelona (Acevedo et al., Hospital Clínic of Barcelona, CellaVision DM96)",
         "slugs": [
             "unclesamulus/blood-cells-image-dataset",
             "bzhbzh35/peripheral-blood-cell",
@@ -34,10 +32,18 @@ SOURCES_CONFIG = {
     "raabin": {
         "name": "Raabin-WBC (Kouzehkanan et al., Scientific Reports 2022)",
         "slugs": [
-            "s-airlab/raabinwbc-microscopic-blood-cell-dataset",
             "raabindata/raabin-wbc",
+            "s-airlab/raabinwbc-microscopic-blood-cell-dataset",
         ],
         "dst_dirname": "raabin-wbc",
+    },
+    "matek": {
+        "name": "Matek / Munich AML-LMU (Matek et al., Nature Machine Intelligence 2019)",
+        "slugs": [
+            "umarsani1605/aml-cytomorphology-2",
+            "debzillaa/wbc-dataset-aml-cytomorphology-jpg",
+        ],
+        "dst_dirname": "matek-munich-aml",
     },
 }
 
@@ -69,12 +75,7 @@ def download_source(source_key: str, raw_root: Path) -> Path | None:
             cached = Path(kagglehub.dataset_download(slug))
             print(f"  -> Tải thành công từ '{slug}' tại: {cached}")
             dst = raw_root / cfg["dst_dirname"]
-            if source_key == "bccd":
-                # Ưu tiên liên kết thẳng thư mục images nếu tồn tại
-                sub = cached / "dataset2-master" / "dataset2-master" / "images"
-                link_dir(sub if sub.exists() else cached, raw_root / "blood-cells")
-            else:
-                link_dir(cached, dst)
+            link_dir(cached, dst)
             return cached
         except Exception as exc:
             last_err = exc
@@ -84,13 +85,15 @@ def download_source(source_key: str, raw_root: Path) -> Path | None:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Tải 3 nguồn dataset WBC chuẩn quốc tế qua kagglehub.")
+    parser = argparse.ArgumentParser(
+        description="Tải 3 nguồn dataset WBC chuẩn quốc tế (PBC + Raabin cho Train/Val, Matek AML-LMU cho Test)."
+    )
     parser.add_argument(
         "--sources",
         nargs="+",
-        choices=["bccd", "pbc", "raabin"],
-        default=["bccd", "pbc", "raabin"],
-        help="Danh sách nguồn cần tải (mặc định: cả 3 nguồn).",
+        choices=["pbc", "raabin", "matek"],
+        default=["pbc", "raabin", "matek"],
+        help="Danh sách nguồn cần tải (mặc định: pbc raabin matek).",
     )
     parser.add_argument(
         "--raw-dir",
@@ -108,7 +111,7 @@ def main():
     for key in args.sources:
         download_source(key, raw_root)
 
-    print("\nHoàn tất bước tải/liên kết dữ liệu đa nguồn! Bước tiếp theo: chạy `python src/eda_multisource.py`.")
+    print("\nHoàn tất bước tải/liên kết dữ liệu! Bước tiếp theo: chạy `python src/eda_multisource.py`.")
 
 
 if __name__ == "__main__":

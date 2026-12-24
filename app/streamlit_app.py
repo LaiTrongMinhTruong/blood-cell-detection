@@ -114,16 +114,77 @@ WBC_META = {
 }
 
 MODEL_REGISTRY = [
-    # Multi-source models (recommended)
+    # --- Bộ 4 Bậc Cross-Domain mới nhất (Train: PBC + Raabin -> Unseen Test: Matek AML-LMU) ---
+    {
+        "id": "cd_stage4_hybrid",
+        "label": "Bậc 4 — Hybrid ResNet50+CBAM + 418 đặc trưng Đức",
+        "file": "crossdomain_stage4_hybrid_cbam_hema418.pth",
+        "kind": "dl",
+        "group": "Bậc 4 — Hybrid Fusion",
+        "desc": "Hợp nhất CBAM + 418 đặc trưng Huyết học bất biến miền (Đức)",
+        "default": True,
+        "priority": 1,
+    },
+    {
+        "id": "cd_stage3_cbam",
+        "label": "Bậc 3b — ResNet50+CBAM (Adaptive + Reinhard)",
+        "file": "crossdomain_stage3_resnet50_cbam_adaptive.pth",
+        "kind": "dl",
+        "group": "Bậc 3 — Adaptive Pipeline",
+        "desc": "Chuẩn hóa màu Reinhard CIE-Lab + CBAM + TTA",
+        "default": True,
+        "priority": 2,
+    },
+    {
+        "id": "cd_stage3_histgb",
+        "label": "Bậc 3a — Improved 1.4 HistGB (Đức 418-feat Adaptive)",
+        "file": "crossdomain_stage3_histgb_418_adaptive.joblib",
+        "kind": "histgb",
+        "group": "Bậc 3 — Improved 1.4 ML",
+        "desc": "418 đặc trưng Huyết học Mục 1.4 trên ảnh chuẩn hóa đa miền",
+        "default": True,
+        "priority": 3,
+    },
+    {
+        "id": "cd_stage2_basic_dip",
+        "label": "Bậc 2 — ResNet50 Xử lý ảnh cơ bản (Basic DIP)",
+        "file": "crossdomain_stage2_resnet50_basic_dip.pth",
+        "kind": "dl",
+        "group": "Bậc 2 — Basic DIP",
+        "desc": "Scale 240 + Khử viền + Bilateral + CLAHE + ROI (chưa Reinhard)",
+        "default": True,
+        "priority": 4,
+    },
+    {
+        "id": "cd_stage1_resnet_raw",
+        "label": "Bậc 1b — ResNet50 Ảnh gốc (Raw)",
+        "file": "crossdomain_stage1_resnet50_raw.pth",
+        "kind": "dl",
+        "group": "Bậc 1 — Raw Baseline",
+        "desc": "Train trực tiếp trên ảnh gốc chưa qua xử lý ảnh",
+        "default": True,
+        "priority": 5,
+    },
+    {
+        "id": "cd_stage1_ml_raw",
+        "label": "Bậc 1a — ML Ảnh gốc (Raw 346-feat)",
+        "file": "crossdomain_stage1_ml_raw.joblib",
+        "kind": "ml_raw_joblib",
+        "group": "Bậc 1 — Raw Baseline",
+        "desc": "HistGB trên 346 đặc trưng thô (không qua xử lý ảnh)",
+        "default": True,
+        "priority": 6,
+    },
+    # --- Bộ Multi-source cũ (fallback khi chưa tải trọng số Cross-Domain 4 bậc) ---
     {
         "id": "resnet50_cbam_ms_adaptive",
         "label": "ResNet50+CBAM (Multi-source Adaptive)",
         "file": "resnet50_cbam_multisource_adaptive.pth",
         "kind": "dl",
         "group": "Multi-source DL",
-        "desc": "99.38% Acc | 99.13% F1 (BCCD+PBC+Raabin)",
+        "desc": "99.38% Acc | 99.13% F1",
         "default": True,
-        "priority": 1,
+        "priority": 11,
     },
     {
         "id": "resnet50_ms_raw",
@@ -133,7 +194,7 @@ MODEL_REGISTRY = [
         "group": "Multi-source DL",
         "desc": "99.33% Acc | Ảnh gốc đa nguồn",
         "default": True,
-        "priority": 2,
+        "priority": 12,
     },
     {
         "id": "mobilenetv2_ms_adaptive",
@@ -143,7 +204,7 @@ MODEL_REGISTRY = [
         "group": "Multi-source DL",
         "desc": "99.17% Acc | Nhanh trên CPU",
         "default": True,
-        "priority": 3,
+        "priority": 13,
     },
     {
         "id": "histgb_1_4_ms",
@@ -153,7 +214,7 @@ MODEL_REGISTRY = [
         "group": "Improved 1.4 ML",
         "desc": "93.56% Acc | 418 đặc trưng Huyết học",
         "default": True,
-        "priority": 4,
+        "priority": 14,
     },
     {
         "id": "resnet50_ms_adaptive",
@@ -163,7 +224,7 @@ MODEL_REGISTRY = [
         "group": "Multi-source DL",
         "desc": "99.12% Acc | ResNet50 chuẩn hóa đa nguồn",
         "default": False,
-        "priority": 5,
+        "priority": 15,
     },
     {
         "id": "mobilenetv2_ms_raw",
@@ -173,7 +234,7 @@ MODEL_REGISTRY = [
         "group": "Multi-source DL",
         "desc": "99.15% Acc | Ảnh gốc đa nguồn",
         "default": False,
-        "priority": 6,
+        "priority": 16,
     },
 ]
 
@@ -359,16 +420,17 @@ def load_baseline_ml_cached(path_str: str):
 def load_sample_datasets() -> dict[str, pd.DataFrame]:
     datasets = {}
 
+    matek_csv = PROJECT_ROOT / "data" / "processed" / "crossdomain_test_matek.csv"
+    if matek_csv.exists():
+        datasets["Unseen Test: Matek / Munich AML-LMU (14,743 ảnh)"] = pd.read_csv(matek_csv)
+
+    val_csv = PROJECT_ROOT / "data" / "processed" / "crossdomain_val.csv"
+    if val_csv.exists():
+        datasets["Validation: PBC Barcelona + Raabin-WBC"] = pd.read_csv(val_csv)
+
     ms_csv = PROJECT_ROOT / "data" / "processed" / "multisource_test.csv"
     if ms_csv.exists():
-        df_ms = pd.read_csv(ms_csv)
-        datasets["Đa nguồn (BCCD + PBC + Raabin)"] = df_ms
-
-    main_csv = PROJECT_ROOT / "data" / "processed" / "test.csv"
-    if main_csv.exists():
-        df_main = resolve_split_dataframe(PROJECT_ROOT, "test.csv")
-        df_main["source"] = "Kaggle-BCCD"
-        datasets["Kaggle Blood Cells (Main Test)"] = df_main
+        datasets["Đa nguồn cũ (Multi-source Test)"] = pd.read_csv(ms_csv)
 
     return datasets
 
@@ -385,15 +447,17 @@ def resolve_sample_image_path(row: pd.Series) -> Path | None:
     src = str(row.get("source", ""))
     raw_dir = PROJECT_ROOT / "data" / "raw"
     candidates = [
-        raw_dir / "blood-cells" / str(row.get("original_split", "TEST")) / label / fname,
+        raw_dir / "matek-munich-aml" / "AML-Cytomorphology-JPG" / str(row.get("original_split", "")) / fname,
         raw_dir / "pbc-barcelona" / "bloodcells_dataset" / label.lower() / fname,
         raw_dir / "raabin-wbc" / "TestA" / "TestA" / label.capitalize() / fname,
+        raw_dir / "blood-cells" / str(row.get("original_split", "TEST")) / label / fname,
     ]
     for c in candidates:
         if c.exists():
             return c
-    if src == "PBC" and (raw_dir / "pbc-barcelona").exists():
-        hits = list((raw_dir / "pbc-barcelona").rglob(fname))
+    src_map = {"PBC": "pbc-barcelona", "Raabin": "raabin-wbc", "Matek": "matek-munich-aml"}
+    if src in src_map and (raw_dir / src_map[src]).exists():
+        hits = list((raw_dir / src_map[src]).rglob(fname))
         if hits:
             return hits[0]
     return None
@@ -600,7 +664,7 @@ def run_selected_models(
                 mode=eff_mode,
                 device=device,
                 ref_stats=ref_stats,
-                use_tta=(use_tta and (mode == "adaptive" or override_cnn_bgr is not None)),
+                use_tta=(use_tta and (mode in ("adaptive", "hybrid_adaptive") or override_cnn_bgr is not None)),
                 color_strength=color_strength,
             )
             ms = (time.perf_counter() - t0) * 1000.0
@@ -653,6 +717,32 @@ def run_selected_models(
                     "proc_bgr": std_img,
                     "eff_img": std_img,
                     "eff_mode": disp_mode,
+                    "entry": entry,
+                    "dl_bundle": None,
+                }
+            )
+
+        elif entry["kind"] == "ml_raw_joblib":
+            bundle = load_histgb_cached(p)
+            clf = bundle["model"]
+            classes = bundle.get("classes", WBC_CLASSES)
+            feats = np.nan_to_num(extract_raw_features(img_bgr)).astype(np.float32).reshape(1, -1)
+            probs = clf.predict_proba(feats)[0]
+            ms = (time.perf_counter() - t0) * 1000.0
+            pred_idx = int(np.argmax(probs))
+            results.append(
+                {
+                    "id": entry["id"],
+                    "Model": entry["label"],
+                    "Nhóm": entry["group"],
+                    "Chế độ ảnh": "raw (346-feat thô)",
+                    "Dự đoán": classes[pred_idx],
+                    "Độ tin cậy (%)": round(float(probs[pred_idx] * 100.0), 2),
+                    "Thời gian (ms)": round(ms, 1),
+                    "probs": probs,
+                    "proc_bgr": img_bgr,
+                    "eff_img": img_bgr,
+                    "eff_mode": "raw",
                     "entry": entry,
                     "dl_bundle": None,
                 }
@@ -909,7 +999,28 @@ def render_analysis_view(
 def render_benchmark_tab():
     out_dir = PROJECT_ROOT / "outputs"
 
-    st.markdown('<div class="section-heading">1. Bảng kết quả Thực nghiệm Đa nguồn (BCCD + PBC + Raabin — 3,864 ảnh Test)</div>', unsafe_allow_html=True)
+    cd_p = out_dir / "colab_crossdomain_4stages_metrics.json"
+    if cd_p.exists():
+        st.markdown(
+            '<div class="section-heading">1. Bảng Đối sánh 4 Bậc Chéo Bệnh viện (Train: PBC + Raabin → Unseen Test: Matek Munich AML-LMU, 14,743 ảnh)</div>',
+            unsafe_allow_html=True,
+        )
+        cd_data = json.loads(cd_p.read_text(encoding="utf-8"))
+        cd_rows = []
+        for _, m in cd_data.items():
+            cd_rows.append(
+                {
+                    "Bậc / Mô hình": m.get("stage", "-"),
+                    "Val Acc PBC+Raabin (%)": round((m.get("val_accuracy_pbc_raabin") or 0) * 100, 2),
+                    "Unseen Matek Acc (%)": round(m.get("matek_test_accuracy", 0) * 100, 2),
+                    "Unseen Matek Precision (%)": round(m.get("matek_precision_macro", 0) * 100, 2),
+                    "Unseen Matek Recall (%)": round(m.get("matek_recall_macro", 0) * 100, 2),
+                    "Unseen Matek Macro-F1 (%)": round(m.get("matek_f1_macro", 0) * 100, 2),
+                }
+            )
+        st.dataframe(pd.DataFrame(cd_rows), width="stretch", hide_index=True)
+
+    st.markdown('<div class="section-heading">2. Bảng kết quả Thực nghiệm Đa nguồn trước đó</div>', unsafe_allow_html=True)
     ms_rows = []
     per_src_rows = []
 
@@ -997,7 +1108,14 @@ def render_benchmark_tab():
     st.markdown('<div class="section-heading">3. Thư viện Hình minh họa 300 DPI phục vụ Báo cáo</div>', unsafe_allow_html=True)
     fig_root = out_dir / "figures"
     gallery_groups = {
-        "EDA Đa nguồn & Chuẩn hóa (BCCD + PBC + Raabin)": [
+        "Cross-Domain 4 Bậc (PBC + Raabin → Matek AML-LMU)": [
+            fig_root / "01_eda" / "crossdomain_distribution.png",
+            fig_root / "01_eda" / "crossdomain_domain_comparison.png",
+            fig_root / "02_preprocessing" / "crossdomain_adaptive_standardization.png",
+            fig_root / "03_classification" / "crossdomain_4stages_progression.png",
+            fig_root / "03_classification" / "crossdomain_4stages_confusion_matrices.png",
+        ],
+        "EDA Đa nguồn & Chuẩn hóa (Bản trước)": [
             fig_root / "01_eda" / "multisource_distribution.png",
             fig_root / "01_eda" / "multisource_domain_comparison.png",
             fig_root / "02_preprocessing" / "multisource_adaptive_standardization.png",
@@ -1034,21 +1152,37 @@ def main():
     ref_stats = get_ref_stats()
     sample_datasets = load_sample_datasets()
 
+    cd_models = [m for m in available_models if m["id"].startswith("cd_stage")]
+    has_cd = len(cd_models) > 0
     n_ms = len(available_models)
     device_lbl = "CUDA GPU" if (TORCH_AVAILABLE and torch.cuda.is_available()) else "CPU"
+
+    if has_cd:
+        banner_title = "🔬 WBC Hematology AI — Cross-Domain 4 Bậc (PBC + Raabin → Matek AML-LMU)"
+        banner_sub = (
+            f"Huấn luyện trên <b>PBC Barcelona + Raabin-WBC (25,412 ảnh)</b>, kiểm thử chéo bệnh viện trên "
+            f"<b>Matek / Munich AML-LMU (14,743 ảnh)</b> với thang đối sánh 4 bậc từ <b>Raw → Basic DIP → Adaptive CBAM → Hybrid CBAM + 418 đặc trưng Đức</b>."
+        )
+        pill_brain = f"Cross-Domain 4 Bậc: {len(cd_models)} models"
+        pill_src = "Train: PBC + Raabin | Test: Matek LMU"
+    else:
+        banner_title = "🔬 WBC Hematology AI — Cross-Domain & Multi-source"
+        banner_sub = (
+            f"Nhánh <b>feat/multi-source-dataset-pipeline</b> — Đã sẵn sàng dữ liệu kiểm thử chéo <b>Matek / Munich AML-LMU (14,743 ảnh)</b> "
+            f"và bộ <b>Adaptive Unified Pipeline</b> (Reinhard CIE-Lab + Dual-Zone + ResNet50+CBAM). Chạy notebook Colab 4 bậc để nạp thêm bộ trọng số Cross-Domain."
+        )
+        pill_brain = f"Models khả dụng: {n_ms}"
+        pill_src = "PBC • Raabin • Matek LMU"
 
     st.markdown(
         f"""
         <div class="hero-banner">
-            <h1>🔬 WBC Hematology AI — Phiên bản Multi-source (99.38% Acc)</h1>
-            <p>
-                Nhánh <b>feat/multi-source-dataset-pipeline</b> — Huấn luyện chuyên sâu trên <b>3 nguồn dữ liệu độc lập (BCCD + PBC Barcelona + Raabin-WBC)</b>
-                với <b>Adaptive Unified Pipeline</b> (Chuẩn hóa màu Reinhard CIE-Lab + Dual-Zone) & bộ <b>{n_ms} mô hình Multi-source</b> (chủ lực <b>ResNet50+CBAM 99.38%</b>).
-            </p>
+            <h1>{banner_title}</h1>
+            <p>{banner_sub}</p>
             <div class="pill-row">
                 <span class="pill">4 Lớp: Eosinophil • Lymphocyte • Monocyte • Neutrophil</span>
-                <span class="pill">Bộ não Multi-source: {n_ms} models (Max 99.38% Acc)</span>
-                <span class="pill">3 Nguồn: BCCD • PBC • Raabin</span>
+                <span class="pill">{pill_brain}</span>
+                <span class="pill">{pill_src}</span>
                 <span class="pill">Thiết bị: {device_lbl}</span>
             </div>
         </div>
@@ -1097,28 +1231,33 @@ def main():
             st.caption("ℹ️ Mặc định: đổi *Pipeline / Khử nhiễu / CLAHE* sẽ cập nhật 10 ảnh Mục 2; kéo *Reinhard* hoặc bật công tắc trên sẽ tác động trực tiếp vào độ tin cậy dự đoán.")
 
         st.divider()
-        st.header("🧠 Chọn Mô hình Multi-source")
-        preset = st.radio(
-            "Bộ chọn nhanh:",
-            [
-                "Top 4 Multi-source (Mặc định)",
-                "Trọn bộ 6 mô hình Multi-source",
-                "Tùy chọn thủ công",
-            ],
-            index=0,
-        )
+        st.header("🧠 Chọn Mô hình Đối sánh")
         all_labels = [m["label"] for m in available_models]
-        default_labels = [m["label"] for m in available_models if m["default"]] or all_labels[:4]
+        if has_cd:
+            default_labels = [m["label"] for m in cd_models]
+            preset_opts = [
+                "Trọn bộ 4 Bậc Cross-Domain (Mặc định)",
+                "Tất cả mô hình khả dụng",
+                "Tùy chọn thủ công",
+            ]
+        else:
+            default_labels = [m["label"] for m in available_models if m["default"]] or all_labels[:4]
+            preset_opts = [
+                "Top 4 Multi-source (Mặc định)",
+                "Trọn bộ mô hình khả dụng",
+                "Tùy chọn thủ công",
+            ]
 
-        if preset == "Top 4 Multi-source (Mặc định)":
+        preset = st.radio("Bộ chọn nhanh:", preset_opts, index=0)
+        if preset == preset_opts[0]:
             selected_labels = default_labels
-            st.caption(f"Đang dùng **{len(selected_labels)}** mô hình Multi-source chủ lực (train trên BCCD+PBC+Raabin).")
-        elif preset == "Trọn bộ 6 mô hình Multi-source":
+            st.caption(f"Đang dùng **{len(selected_labels)}** mô hình mặc định.")
+        elif preset == preset_opts[1]:
             selected_labels = all_labels
-            st.caption(f"Đang chạy trọn bộ **{len(all_labels)}** mô hình Multi-source (Max 99.38% Acc).")
+            st.caption(f"Đang chạy toàn bộ **{len(all_labels)}** mô hình khả dụng.")
         else:
             selected_labels = st.multiselect(
-                "Chọn mô hình Multi-source (mô hình đầu là dự đoán chính):",
+                "Chọn mô hình đối sánh:",
                 options=all_labels,
                 default=default_labels,
             )
