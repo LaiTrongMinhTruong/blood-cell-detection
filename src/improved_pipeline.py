@@ -96,40 +96,69 @@ def collect_test_simple_dataframe(project_root: Path) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def detect_black_rotation_border(img_bgr: np.ndarray, v_thresh: int = 25) -> np.ndarray:
+def detect_black_rotation_border(
+    img_bgr: np.ndarray,
+    v_thresh: int = 55,
+    v_fringe: int = 135,
+) -> np.ndarray:
     """
-    Phát hiện chính xác vùng viền đen tam giác do xoay ảnh (chỉ lấy các thành phần tối
-    tiếp giáp với biên ngoài của khung ảnh, tuyệt đối không xóa nhầm nhân tối ở giữa ảnh).
+    Phát hiện chính xác vùng viền đen / tối góc do xoay ảnh hoặc tối góc kính hiển vi
+    bằng thuật toán 2 ngưỡng trễ (chỉ lấy các thành phần tối tiếp giáp biên ngoài,
+    tuyệt đối không xóa nhầm nhân tối ở giữa ảnh).
     """
     hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
-    dark = (hsv[:, :, 2] <= v_thresh).astype(np.uint8)
-    h, w = dark.shape
+    h_ch, s_ch, v_ch = cv2.split(hsv)
+    h, w = v_ch.shape
+
+    purple_nuc = (h_ch >= 95) & (h_ch <= 168) & (s_ch >= 85) & (v_ch >= 40)
+    dark = ((v_ch <= v_thresh) & (~purple_nuc)).astype(np.uint8)
 
     num_labels, labels = cv2.connectedComponents(dark, connectivity=8)
-    border_mask = np.zeros((h, w), dtype=np.uint8)
+    seed_mask = np.zeros((h, w), dtype=np.uint8)
 
     if num_labels > 1:
+        m = min(2, h - 1, w - 1)
         border_ids = set(
             np.concatenate([
-                labels[0, :],
-                labels[h - 1, :],
-                labels[:, 0],
-                labels[:, w - 1],
+                labels[:m, :].ravel(),
+                labels[h - m:, :].ravel(),
+                labels[:, :m].ravel(),
+                labels[:, w - m:].ravel(),
             ])
         )
         border_ids.discard(0)
-        if border_ids:
-            for bid in border_ids:
-                border_mask[labels == bid] = 255
-            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-            border_mask = cv2.dilate(border_mask, kernel, iterations=1)
+        for bid in border_ids:
+            comp = labels == bid
+            if np.count_nonzero(comp) >= 12:
+                seed_mask[comp] = 255
+
+    border_mask = np.zeros((h, w), dtype=np.uint8)
+    if np.any(seed_mask > 0):
+        band_size = max(19, int(round(min(h, w) * 0.08)) | 1)
+        band = cv2.dilate(
+            seed_mask,
+            cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (band_size, band_size)),
+            iterations=1,
+        )
+        non_purple_fringe = (v_ch <= v_fringe) & (~((h_ch >= 95) & (h_ch <= 168) & (s_ch >= 65)))
+        grown = np.where((seed_mask > 0) | ((band > 0) & non_purple_fringe), 255, 0).astype(np.uint8)
+
+        _, lbl2 = cv2.connectedComponents(grown, connectivity=8)
+        seed_lbls = set(lbl2[seed_mask > 0].ravel())
+        seed_lbls.discard(0)
+        for bid in seed_lbls:
+            border_mask[lbl2 == bid] = 255
+
+        k_morph = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+        border_mask = cv2.morphologyEx(border_mask, cv2.MORPH_CLOSE, k_morph)
+        border_mask = cv2.dilate(border_mask, k_morph, iterations=1)
 
     return border_mask
 
 
-def clean_rotation_borders(img_bgr: np.ndarray, v_thresh: int = 25):
+def clean_rotation_borders(img_bgr: np.ndarray, v_thresh: int = 55, v_fringe: int = 135):
     """Thay thế vùng viền đen xoay bằng màu nền huyết tương (phân vị thứ 75 trên vùng hợp lệ)."""
-    border_mask = detect_black_rotation_border(img_bgr, v_thresh=v_thresh)
+    border_mask = detect_black_rotation_border(img_bgr, v_thresh=v_thresh, v_fringe=v_fringe)
     valid_mask = cv2.bitwise_not(border_mask)
 
     cleaned = img_bgr.copy()

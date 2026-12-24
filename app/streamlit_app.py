@@ -471,7 +471,14 @@ def run_visual_pipeline(
             "Diện tích nhân": f"{nuc_ratio:.1f}% khung",
             "Ngưỡng Otsu": f"T* = {seg_dz['otsu_thresh']:.0f}",
         }
-        return {"steps": steps, "stats": stats, "preview_overlay": dual_vis, "enhanced": enhanced}
+        return {
+            "steps": steps,
+            "stats": stats,
+            "preview_overlay": dual_vis,
+            "enhanced": enhanced,
+            "cnn_input_bgr": roi_224,
+            "ml_input_bgr": reinhard_bgr,
+        }
 
     if pipeline_mode == "improved_1_4":
         cleaned, border_mask = clean_rotation_borders(img_bgr)
@@ -506,7 +513,14 @@ def run_visual_pipeline(
             "Diện tích nhân": f"{nuc_ratio:.1f}% khung",
             "Ngưỡng Otsu": f"T* = {seg_dz['otsu_thresh']:.0f}",
         }
-        return {"steps": steps, "stats": stats, "preview_overlay": dual_vis, "enhanced": enhanced}
+        return {
+            "steps": steps,
+            "stats": stats,
+            "preview_overlay": dual_vis,
+            "enhanced": enhanced,
+            "cnn_input_bgr": roi_160,
+            "ml_input_bgr": enhanced,
+        }
 
     # Classic Pipeline 1.3
     denoised = denoise_image(img_bgr, method=denoise_method)
@@ -541,7 +555,14 @@ def run_visual_pipeline(
         "Diện tích nhân": f"{nuc_ratio:.1f}% khung",
         "Ngưỡng Otsu": f"T* = {seg['otsu_thresh']:.0f}",
     }
-    return {"steps": steps, "stats": stats, "preview_overlay": roi_info["overlay_bgr"], "enhanced": enhanced}
+    return {
+        "steps": steps,
+        "stats": stats,
+        "preview_overlay": roi_info["overlay_bgr"],
+        "enhanced": enhanced,
+        "cnn_input_bgr": fixed_roi,
+        "ml_input_bgr": enhanced,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -553,6 +574,9 @@ def run_selected_models(
     ref_stats: dict,
     use_tta: bool,
     color_strength: float,
+    override_cnn_bgr: np.ndarray | None = None,
+    override_ml_bgr: np.ndarray | None = None,
+    override_label: str | None = None,
 ) -> list[dict]:
     results = []
     for entry in selected_entries:
@@ -561,13 +585,22 @@ def run_selected_models(
 
         if entry["kind"] == "dl":
             model, arch, mode, classes, device = load_dl_model_cached(p)
+            if override_cnn_bgr is not None:
+                eff_img = override_cnn_bgr
+                eff_mode = "raw"
+                disp_mode = f"override ({override_label})"
+            else:
+                eff_img = img_bgr
+                eff_mode = mode
+                disp_mode = mode
+
             pred_lbl, probs, proc_bgr = predict_single_image(
                 model,
-                img_bgr,
-                mode=mode,
+                eff_img,
+                mode=eff_mode,
                 device=device,
                 ref_stats=ref_stats,
-                use_tta=(use_tta and mode == "adaptive"),
+                use_tta=(use_tta and (mode == "adaptive" or override_cnn_bgr is not None)),
                 color_strength=color_strength,
             )
             ms = (time.perf_counter() - t0) * 1000.0
@@ -577,14 +610,16 @@ def run_selected_models(
                     "id": entry["id"],
                     "Model": entry["label"],
                     "Nhóm": entry["group"],
-                    "Chế độ ảnh": mode,
+                    "Chế độ ảnh": disp_mode,
                     "Dự đoán": pred_lbl,
                     "Độ tin cậy (%)": round(float(probs[pred_idx] * 100.0), 2),
                     "Thời gian (ms)": round(ms, 1),
                     "probs": probs,
                     "proc_bgr": proc_bgr,
+                    "eff_img": eff_img,
+                    "eff_mode": eff_mode,
                     "entry": entry,
-                    "dl_bundle": (model, arch, mode, classes, device),
+                    "dl_bundle": (model, arch, eff_mode, classes, device),
                 }
             )
 
@@ -593,9 +628,14 @@ def run_selected_models(
             clf = bundle["model"]
             classes = bundle.get("classes", WBC_CLASSES)
             m_ref = bundle.get("ref_stats", ref_stats)
-            std_img, _ = adaptive_standardize_image(
-                img_bgr, ref_stats=m_ref, short_side=240, color_strength=color_strength
-            )
+            if override_ml_bgr is not None:
+                std_img = override_ml_bgr
+                disp_mode = f"override ({override_label}) + 418-feat"
+            else:
+                std_img, _ = adaptive_standardize_image(
+                    img_bgr, ref_stats=m_ref, short_side=240, color_strength=color_strength
+                )
+                disp_mode = "adaptive + 418-feat"
             feats = np.nan_to_num(extract_improved_features(std_img)).astype(np.float32).reshape(1, -1)
             probs = clf.predict_proba(feats)[0]
             ms = (time.perf_counter() - t0) * 1000.0
@@ -605,12 +645,14 @@ def run_selected_models(
                     "id": entry["id"],
                     "Model": entry["label"],
                     "Nhóm": entry["group"],
-                    "Chế độ ảnh": "adaptive + 418-feat",
+                    "Chế độ ảnh": disp_mode,
                     "Dự đoán": classes[pred_idx],
                     "Độ tin cậy (%)": round(float(probs[pred_idx] * 100.0), 2),
                     "Thời gian (ms)": round(ms, 1),
                     "probs": probs,
                     "proc_bgr": std_img,
+                    "eff_img": std_img,
+                    "eff_mode": disp_mode,
                     "entry": entry,
                     "dl_bundle": None,
                 }
@@ -685,6 +727,7 @@ def render_analysis_view(
     clip_limit: float,
     color_strength: float,
     use_tta: bool,
+    apply_pipe_to_models: bool,
     pert_key: str,
     ref_stats: dict,
     ground_truth: str | None = None,
@@ -707,6 +750,9 @@ def render_analysis_view(
             ref_stats=ref_stats,
             use_tta=use_tta,
             color_strength=color_strength,
+            override_cnn_bgr=pipe_out["cnn_input_bgr"] if apply_pipe_to_models else None,
+            override_ml_bgr=pipe_out["ml_input_bgr"] if apply_pipe_to_models else None,
+            override_label=pipeline_mode if apply_pipe_to_models else None,
         )
 
     # ---------------- Section 1: Hero Diagnostic Result + Grad-CAM ----------------
@@ -715,7 +761,21 @@ def render_analysis_view(
     if not preds:
         st.warning("Chưa có mô hình nào được chọn. Hãy chọn ít nhất 1 mô hình ở thanh bên trái.")
     else:
-        primary = preds[0]
+        if apply_pipe_to_models:
+            st.info(
+                f"🔬 **Chế độ thử nghiệm Pipeline đang BẬT**: Các mô hình đang nhận trực tiếp ảnh đầu ra của "
+                f"`{pipeline_mode}` (Khử nhiễu: `{denoise_method}`, CLAHE: `{clip_limit:.1f}`, Reinhard: `{color_strength:.2f}`)."
+            )
+
+        # Bộ chọn thống nhất: đổi mô hình sẽ cập nhật ĐỒNG THỜI Thẻ chẩn đoán + Biểu đồ xác suất + Grad-CAM
+        pred_names = [r["Model"] for r in preds]
+        sel_model_name = st.selectbox(
+            "🔍 Chọn mô hình hiển thị chi tiết (đồng bộ Chẩn đoán • Biểu đồ xác suất • Grad-CAM):",
+            pred_names,
+            index=0,
+            key=f"{key_prefix}_detail_model_sel",
+        )
+        primary = next(r for r in preds if r["Model"] == sel_model_name)
         pred_cls = primary["Dự đoán"]
         meta = WBC_META[pred_cls]
 
@@ -749,7 +809,7 @@ def render_analysis_view(
             st.markdown(
                 f"""
                 <div class="diag-card" style="background:{meta['bg']};border-color:{meta['border']};">
-                    <div class="diag-label">Dự đoán chính • {primary['Model']}</div>
+                    <div class="diag-label">Mô hình đang xem • {primary['Model']} ({primary['Chế độ ảnh']})</div>
                     <div class="diag-class" style="color:{meta['color']};">{pred_cls}</div>
                     <div style="font-size:0.95rem;font-weight:600;color:#1e293b;">
                         {meta['vi']} &nbsp;|&nbsp; Độ tin cậy: <b>{primary['Độ tin cậy (%)']:.2f}%</b>
@@ -765,30 +825,22 @@ def render_analysis_view(
             st.altair_chart(build_prob_chart(primary["probs"]), width="stretch")
 
         with col_cam:
-            dl_preds = [r for r in preds if r["dl_bundle"] is not None]
-            if dl_preds:
-                cam_labels = [r["Model"] for r in dl_preds]
-                sel_cam_name = st.selectbox(
-                    "Bản đồ nhiệt chú ý Grad-CAM theo mô hình:",
-                    cam_labels,
-                    index=0,
-                    key=f"{key_prefix}_gradcam_sel",
-                )
-                sel_rec = next(r for r in dl_preds if r["Model"] == sel_cam_name)
-                m, arch, mode, _, device = sel_rec["dl_bundle"]
+            if primary["dl_bundle"] is not None:
+                m, arch, eff_mode, _, device = primary["dl_bundle"]
                 cam_bgr, cam_lbl, cam_probs = compute_gradcam(
                     m,
                     arch,
-                    work_bgr,
-                    mode=mode,
+                    primary["eff_img"],
+                    mode=eff_mode,
                     device=device,
                     ref_stats=ref_stats,
                     color_strength=color_strength,
                 )
+                st.caption(f"Bản đồ nhiệt chú ý **Grad-CAM** của `{primary['Model']}`:")
                 c_in, c_hm = st.columns(2)
                 c_in.image(
-                    bgr_to_rgb(sel_rec["proc_bgr"]),
-                    caption=f"Đầu vào của mô hình ({mode})",
+                    bgr_to_rgb(primary["proc_bgr"]),
+                    caption=f"Đầu vào của mô hình ({primary['Chế độ ảnh']})",
                     width="stretch",
                 )
                 c_hm.image(
@@ -797,7 +849,15 @@ def render_analysis_view(
                     width="stretch",
                 )
             else:
-                st.info("Chọn ít nhất một mô hình Deep Learning ở thanh bên trái để hiển thị bản đồ nhiệt Grad-CAM.")
+                st.info(
+                    f"`{primary['Model']}` là mô hình Học máy cổ điển (418 đặc trưng Huyết học — không có bản đồ nhiệt CNN Grad-CAM). "
+                    "Chọn một mô hình CNN ở ô phía trên để xem bản đồ nhiệt Grad-CAM."
+                )
+                st.image(
+                    bgr_to_rgb(primary["proc_bgr"]),
+                    caption=f"Ảnh chuẩn hóa đầu vào cho trích xuất 418 đặc trưng ({primary['Chế độ ảnh']})",
+                    width="stretch",
+                )
 
     # ---------------- Section 2: Step-by-Step Image Processing Pipeline ----------------
     pipe_title_map = {
@@ -1025,6 +1085,16 @@ def main():
             help="Đồng bộ tông màu thuốc nhuộm Giemsa/Wright giữa nhiều nguồn kính hiển vi (CIE-Lab).",
         )
         use_tta = st.toggle("Bật TTA (3× Flip) cho Adaptive CNN", value=True)
+        apply_pipe_to_models = st.toggle(
+            "Áp dụng Pipeline & tham số trên vào đầu vào Mô hình",
+            value=False,
+            help=(
+                "Mặc định (Tắt): mỗi mô hình dùng đúng chế độ tiền xử lý lúc huấn luyện (adaptive/raw) để đạt 99.38% Acc. "
+                "Khi Bật: ép toàn bộ mô hình nhận trực tiếp ảnh đầu ra của Pipeline/Denoise/CLAHE đang chọn ở trên để kiểm chứng tác động lên độ tin cậy."
+            ),
+        )
+        if not apply_pipe_to_models:
+            st.caption("ℹ️ Mặc định: đổi *Pipeline / Khử nhiễu / CLAHE* sẽ cập nhật 10 ảnh Mục 2; kéo *Reinhard* hoặc bật công tắc trên sẽ tác động trực tiếp vào độ tin cậy dự đoán.")
 
         st.divider()
         st.header("🧠 Chọn Mô hình Multi-source")
@@ -1098,6 +1168,7 @@ def main():
                         clip_limit,
                         color_strength,
                         use_tta,
+                        apply_pipe_to_models,
                         pert_key,
                         ref_stats,
                         ground_truth=None,
@@ -1145,6 +1216,7 @@ def main():
                                 clip_limit,
                                 color_strength,
                                 use_tta,
+                                apply_pipe_to_models,
                                 pert_key,
                                 ref_stats,
                                 ground_truth=sel_cls,
@@ -1179,6 +1251,7 @@ def main():
                             clip_limit,
                             color_strength,
                             use_tta,
+                            apply_pipe_to_models,
                             pert_key,
                             ref_stats,
                             ground_truth=None,
@@ -1297,6 +1370,7 @@ def main():
                             clip_limit,
                             color_strength,
                             use_tta,
+                            apply_pipe_to_models,
                             pert_key,
                             ref_stats,
                             ground_truth=None,

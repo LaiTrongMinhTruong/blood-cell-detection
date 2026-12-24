@@ -46,34 +46,64 @@ def standardize_resolution(img_bgr: np.ndarray, short_side: int = 240) -> np.nda
     return cv2.resize(img_bgr, (new_w, new_h), interpolation=interp)
 
 
-def auto_clean_borders(img_bgr: np.ndarray, v_thresh: int = 25) -> tuple[np.ndarray, np.ndarray]:
+def auto_clean_borders(
+    img_bgr: np.ndarray,
+    v_thresh: int = 55,
+    v_fringe: int = 135,
+) -> tuple[np.ndarray, np.ndarray]:
     """
-    Tự động phát hiện và lấp đầy góc đen viền ảnh (do xoay ảnh ở BCCD).
-    Chỉ tác động lên thành phần tối (V <= v_thresh) tiếp giáp 4 mép ngoài ảnh.
-    Với ảnh sạch không có góc đen (PBC, Raabin), border_mask = 0 và ảnh giữ nguyên 100%.
+    Tự động phát hiện và lấp đầy góc đen / viền tối mép ảnh (do xoay ảnh hoặc tối góc kính hiển vi)
+    bằng thuật toán 2 ngưỡng trễ (Hysteresis Border-Artifact Removal):
+      1. Tìm hạt giống tối (V <= v_thresh, mặc định 55) tiếp giáp 2px mép ngoài, loại trừ nhân tím.
+      2. Chỉ khi phát hiện hạt giống góc tối thực sự (>= 12 px), mới loang nhẹ vào dải chuyển tiếp
+         tối/xanh rêu kế cận (V <= v_fringe trong vùng đệm 19x19 quanh hạt giống) để xóa sạch viền mờ.
+      3. Ảnh sạch không có góc tối (PBC, Raabin) sẽ có border_mask = 0 và giữ nguyên 100%.
     """
     hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
-    dark = (hsv[:, :, 2] <= v_thresh).astype(np.uint8)
-    h, w = dark.shape
+    h_ch, s_ch, v_ch = cv2.split(hsv)
+    h, w = v_ch.shape
+
+    purple_nuc = (h_ch >= 95) & (h_ch <= 168) & (s_ch >= 85) & (v_ch >= 40)
+    dark = ((v_ch <= v_thresh) & (~purple_nuc)).astype(np.uint8)
 
     num_labels, labels = cv2.connectedComponents(dark, connectivity=8)
-    border_mask = np.zeros((h, w), dtype=np.uint8)
+    seed_mask = np.zeros((h, w), dtype=np.uint8)
 
     if num_labels > 1:
+        m = min(2, h - 1, w - 1)
         border_ids = set(
             np.concatenate([
-                labels[0, :],
-                labels[h - 1, :],
-                labels[:, 0],
-                labels[:, w - 1],
+                labels[:m, :].ravel(),
+                labels[h - m:, :].ravel(),
+                labels[:, :m].ravel(),
+                labels[:, w - m:].ravel(),
             ])
         )
         border_ids.discard(0)
-        if border_ids:
-            for bid in border_ids:
-                border_mask[labels == bid] = 255
-            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-            border_mask = cv2.dilate(border_mask, kernel, iterations=1)
+        for bid in border_ids:
+            comp = labels == bid
+            if np.count_nonzero(comp) >= 12:
+                seed_mask[comp] = 255
+
+    border_mask = np.zeros((h, w), dtype=np.uint8)
+    if np.any(seed_mask > 0):
+        band = cv2.dilate(
+            seed_mask,
+            cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (19, 19)),
+            iterations=1,
+        )
+        non_purple_fringe = (v_ch <= v_fringe) & (~((h_ch >= 95) & (h_ch <= 168) & (s_ch >= 65)))
+        grown = np.where((seed_mask > 0) | ((band > 0) & non_purple_fringe), 255, 0).astype(np.uint8)
+
+        _, lbl2 = cv2.connectedComponents(grown, connectivity=8)
+        seed_lbls = set(lbl2[seed_mask > 0].ravel())
+        seed_lbls.discard(0)
+        for bid in seed_lbls:
+            border_mask[lbl2 == bid] = 255
+
+        k_morph = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+        border_mask = cv2.morphologyEx(border_mask, cv2.MORPH_CLOSE, k_morph)
+        border_mask = cv2.dilate(border_mask, k_morph, iterations=1)
 
     valid_mask = cv2.bitwise_not(border_mask)
     cleaned = img_bgr.copy()
