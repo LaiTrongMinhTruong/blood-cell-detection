@@ -1,0 +1,5 @@
+Model_Key,Stage_Model,Val_Acc_PBC_Raabin,Matek_Test_Acc,Matek_Precision_Macro,Matek_Recall_Macro,Matek_F1_Macro,EOS_F1,LYM_F1,MON_F1,NEU_F1,Train_Minutes_T4
+stage1_ml_raw,Bậc 1a — ML Ảnh gốc (Raw 346-feat),86.73,31.85,38.19,28.43,23.89,1.66,27.87,18.93,47.1,0.19
+stage1_resnet50_raw,Bậc 1b — ResNet50 Ảnh gốc (Raw),99.48,91.34,88.86,86.33,87.25,89.85,89.07,73.86,96.21,12.42
+stage2_resnet50_physics_dip,Bậc 2 — ResNet50 Physics-DIP (Beer-Lambert WB + Unsharp),99.48,90.86,88.0,85.49,86.34,90.7,89.04,69.46,96.17,11.67
+stage3_resnet50_cbam_physics,Bậc 3b — ResNet50+CBAM (Physics-DIP + Stain-Aug + TTA),99.45,93.11,90.62,89.89,90.09,96.64,91.23,74.95,97.56,12.27

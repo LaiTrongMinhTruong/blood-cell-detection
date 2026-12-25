@@ -1,0 +1,10 @@
+Method,Hospital,Plasma_R,Plasma_G,Plasma_B,Plasma_L_star,Plasma_a_star,Plasma_b_star
+0. Ảnh gốc (Raw 224×224),PBC,253.5,228.3,204.3,92.21,4.93,14.65
+0. Ảnh gốc (Raw 224×224),Raabin,219.4,189.3,177.6,79.02,9.1,10.06
+0. Ảnh gốc (Raw 224×224),Matek,241.9,238.0,236.5,94.41,1.07,1.36
+4. v1 Adaptive (Reinhard + Light CLAHE 1.5),PBC,253.7,231.5,206.5,93.04,3.71,14.74
+4. v1 Adaptive (Reinhard + Light CLAHE 1.5),Raabin,254.0,236.8,204.9,94.3,0.8,17.51
+4. v1 Adaptive (Reinhard + Light CLAHE 1.5),Matek,249.1,230.4,208.4,92.42,2.72,13.11
+6. v2 Physics-DIP Chốt (WB + Unsharp ★),PBC,231.5,230.8,230.9,91.66,0.13,0.02
+6. v2 Physics-DIP Chốt (WB + Unsharp ★),Raabin,226.1,224.5,224.8,89.51,0.64,0.13
+6. v2 Physics-DIP Chốt (WB + Unsharp ★),Matek,228.6,232.0,237.9,91.94,0.01,-3.32

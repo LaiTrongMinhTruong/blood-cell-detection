@@ -1,0 +1,10 @@
+Category,Component_or_Pipeline,Device,Latency_ms_per_img,Throughput_FPS
+Tiền xử lý,1. Auto Border Clean (2 ngưỡng trễ),CPU,0.79,1268.6
+Tiền xử lý,2. Beer–Lambert Plasma WB,CPU,7.77,128.66
+Tiền xử lý,3. Gentle Unsharp Masking,CPU,0.41,2415.5
+Tiền xử lý,4. Full Physics-DIP v2 (224×224),CPU,10.93,91.47
+End-to-End,Bậc 1a — ML Raw (346-feat + HistGB),CPU,9.84,101.6
+End-to-End,Bậc 1b — ResNet50 Raw,CPU,63.39,15.78
+End-to-End,Bậc 2 — ResNet50 Physics-DIP,CPU,73.33,13.64
+End-to-End,Bậc 3b — ResNet50+CBAM (Single-Pass),CPU,74.12,13.49
+End-to-End,Bậc 3b ★ — ResNet50+CBAM + 3× TTA,CPU,195.13,5.12

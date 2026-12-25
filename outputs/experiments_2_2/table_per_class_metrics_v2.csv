@@ -1,0 +1,17 @@
+Model_Key,Stage_Model,Class,F1_Pct,Recall_Pct,Support_Matek
+stage1_ml_raw,Bậc 1a — ML Ảnh gốc (Raw 346-feat),EOSINOPHIL,1.66,1.18,424
+stage1_ml_raw,Bậc 1a — ML Ảnh gốc (Raw 346-feat),LYMPHOCYTE,27.87,18.14,3937
+stage1_ml_raw,Bậc 1a — ML Ảnh gốc (Raw 346-feat),MONOCYTE,18.93,60.76,1789
+stage1_ml_raw,Bậc 1a — ML Ảnh gốc (Raw 346-feat),NEUTROPHIL,47.1,33.63,8593
+stage1_resnet50_raw,Bậc 1b — ResNet50 Ảnh gốc (Raw),EOSINOPHIL,89.85,83.49,424
+stage1_resnet50_raw,Bậc 1b — ResNet50 Ảnh gốc (Raw),LYMPHOCYTE,89.07,97.36,3937
+stage1_resnet50_raw,Bậc 1b — ResNet50 Ảnh gốc (Raw),MONOCYTE,73.86,71.32,1789
+stage1_resnet50_raw,Bậc 1b — ResNet50 Ảnh gốc (Raw),NEUTROPHIL,96.21,93.13,8593
+stage2_resnet50_physics_dip,Bậc 2 — ResNet50 Physics-DIP (Beer-Lambert WB + Unsharp),EOSINOPHIL,90.7,85.14,424
+stage2_resnet50_physics_dip,Bậc 2 — ResNet50 Physics-DIP (Beer-Lambert WB + Unsharp),LYMPHOCYTE,89.04,98.5,3937
+stage2_resnet50_physics_dip,Bậc 2 — ResNet50 Physics-DIP (Beer-Lambert WB + Unsharp),MONOCYTE,69.46,65.34,1789
+stage2_resnet50_physics_dip,Bậc 2 — ResNet50 Physics-DIP (Beer-Lambert WB + Unsharp),NEUTROPHIL,96.17,92.96,8593
+stage3_resnet50_cbam_physics,Bậc 3b — ResNet50+CBAM (Physics-DIP + Stain-Aug + TTA),EOSINOPHIL,96.64,95.05,424
+stage3_resnet50_cbam_physics,Bậc 3b — ResNet50+CBAM (Physics-DIP + Stain-Aug + TTA),LYMPHOCYTE,91.23,97.51,3937
+stage3_resnet50_cbam_physics,Bậc 3b — ResNet50+CBAM (Physics-DIP + Stain-Aug + TTA),MONOCYTE,74.95,71.49,1789
+stage3_resnet50_cbam_physics,Bậc 3b — ResNet50+CBAM (Physics-DIP + Stain-Aug + TTA),NEUTROPHIL,97.56,95.5,8593

@@ -1,0 +1,4 @@
+Source,Full_Name,Origin_Device,Role,Total_Images,Share_Pct,Resolution_WxH,File_Formats,Channels,Mean_Plasma_RGB,EOSINOPHIL,LYMPHOCYTE,MONOCYTE,NEUTROPHIL
+PBC,"PBC Barcelona (Acevedo et al., 2020)",Tây Ban Nha — Máy quét tự động CellaVision DM96,Train + Val (85% / 15%),9080,22.61,360×363 (360–366 × 363–369),".jpg (9,080)",3 (RGB/BGR uint8),"(253.8, 228.5, 204.6)",3117,1214,1420,3329
+Raabin,"Raabin-WBC (Kouzehkanan et al., 2022)",Iran — Kính hiển vi Olympus CX18 & Zeiss,Train + Val (85% / 15%),16332,40.67,575×575 (481–575 × 478–575),".jpg (16,332)",3 (RGB/BGR uint8),"(215.4, 187.0, 177.0)",1066,3609,795,10862
+Matek,"Matek / Munich AML-LMU (Matek et al., 2019)",Đức — Bệnh viện ĐH LMU Munich (M8 Digital Microscope),Unseen External Test (100%),14743,36.72,400×400,".jpg (14,743)",3 (RGB/BGR uint8),"(241.8, 237.9, 236.3)",424,3937,1789,8593

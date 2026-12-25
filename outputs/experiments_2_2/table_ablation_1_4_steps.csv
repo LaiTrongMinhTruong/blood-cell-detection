@@ -1,6 +1,0 @@
-Ablation_Step,Feature_Dim,Classifier,Test_Accuracy,Test_F1_Macro
-0. Gốc (Adaptive ROI + 346 đặc trưng),346,HistGradientBoosting,0.6208,0.611
-"1. + BorderClean, Fixed-Scale ROI & Màu Nhân-Bào tương cơ bản (354)",354,HistGradientBoosting,0.8713,0.8732
-"2. + Hình thái học, Độ lõm Concavity & 7 Hu Moments (375)",375,HistGradientBoosting,0.9103,0.911
-3. + Độ thô Nhiễm sắc & Chỉ số Huyết học Eos/Mono (385),385,HistGradientBoosting,0.9373,0.938
-4. + Kết cấu Vi thể High-Res 128x128 GLCM + LBP (Đầy đủ 418),418,HistGradientBoosting,0.9381,0.9389

@@ -1,0 +1,7 @@
+Phase,Dataset_Protocol,Model,Test_Acc_Pct,Macro_F1_Pct,Key_Finding
+Chặng 1a — ML truyền thống (Raw),"BCCD Kaggle (2,487 Test)",SVM / RF (346-feat Raw),40.53,41.29,"Không hiệu quả trên ảnh thô, cần chuyển sang DIP & Deep Learning"
+Chặng 1b — ML truyền thống (DIP),"BCCD Kaggle (2,487 Test)",SVM (Bilateral + CLAHE + ROI),68.88,68.99,Cải thiện mạnh (+28.4%) nhưng trần ML cổ điển vẫn dừng dưới 70%
+Chặng 2 — Deep Learning trên BCCD,"BCCD Kaggle (2,487 Test)",ResNet50 / MobileNetV2,89.87,90.04,"BCCD chỉ nhân bản xoay từ ~348 tế bào gốc & có lỗi nhãn, kết quả không ổn định"
+Chặng 3 — Cross-Domain v1 (Reinhard+CLAHE),"PBC+Raabin -> Unseen Matek (14,743)",ResNet50+CBAM (Reinhard + CLAHE + ROI),88.03,83.74,Đánh giá khách quan nhưng Reinhard/CLAHE làm tối nền & tụt F1 Monocyte (60.85%)
+Chặng 4a — Cross-Domain v2 (Raw Baseline),"PBC+Raabin -> Unseen Matek (14,743)",ResNet50 Raw (Bậc 1b),91.34,87.25,Mốc đối chiếu CNN chuẩn không xử lý ảnh trên bệnh viện Đức
+Chặng 4b ★ — Cross-Domain v2 (CHỐT ỨNG DỤNG),"PBC+Raabin -> Unseen Matek (14,743)",ResNet50+CBAM (Physics-DIP + Stain-Aug + TTA),93.11,90.09,"Vượt trội mọi mốc (+1.77% Acc, +2.84% Macro-F1, 96.64% EOS F1) — chốt làm ứng dụng"

@@ -1,0 +1,8 @@
+Method,Num_Images,PSNR_dB,PSNR_Std,SSIM,SSIM_Std,Entropy_bits,Entropy_Gain,RMS_Contrast,RMS_Gain,InterHospital_Plasma_dRGB,InterHospital_Plasma_dE
+0. Ảnh gốc (Raw 224×224),600,,,,,6.151,0.0,44.41,0.0,57.85,16.01
+1. Gaussian Blur (5×5),600,47.7,4.27,0.994,0.0033,6.128,-0.0235,44.17,-0.24,57.56,15.98
+2. Bilateral Filter (d=7),600,45.5,3.24,0.9877,0.0059,6.098,-0.0535,44.18,-0.23,57.42,15.96
+3. v1 Basic DIP (Bilateral + CLAHE 2.0),600,20.05,1.61,0.8472,0.0248,6.977,0.8254,56.98,12.58,37.87,13.15
+4. v1 Adaptive (Reinhard + Light CLAHE 1.5),600,19.67,1.83,0.8826,0.0236,6.793,0.642,52.85,8.45,6.5,3.8
+5. Beer–Lambert Plasma WB (s=0.85),600,24.16,5.46,0.9895,0.0105,6.219,0.0672,45.83,1.43,11.06,3.27
+6. v2 Physics-DIP Chốt (WB + Unsharp ★),600,24.16,5.46,0.9885,0.0104,6.225,0.0735,45.91,1.51,11.1,3.27

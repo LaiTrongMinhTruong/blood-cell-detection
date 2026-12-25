@@ -1,251 +1,439 @@
 {
-  "best_baseline_model": "Baseline_OrigDIP_SVM",
-  "best_improved_model": "Improved_1.4_HistGB",
-  "roc_auc_per_class": {
-    "EOSINOPHIL": 0.9834,
-    "LYMPHOCYTE": 1.0,
-    "MONOCYTE": 0.9992,
-    "NEUTROPHIL": 0.9855
-  },
-  "pr_ap_per_class": {
-    "EOSINOPHIL": 0.9621,
-    "LYMPHOCYTE": 1.0,
-    "MONOCYTE": 0.9979,
-    "NEUTROPHIL": 0.9691
-  },
-  "enhancement": [
+  "protocol": "Cross-Domain v2 (Train/Val: PBC+Raabin 25,412 -> Unseen External Test: Matek 14,743)",
+  "final_selected_model": "Bậc 3b — ResNet50+CBAM (Physics-DIP + Stain-Aug + 3× TTA)",
+  "enhancement_metrics_600imgs": [
     {
-      "Method": "Gaussian Blur (5x5)",
-      "PSNR_Valid_dB": 44.598,
-      "PSNR_Valid_Std": 0.91,
-      "SSIM_Valid": 0.985,
-      "SSIM_Valid_Std": 0.0022,
-      "PSNR_FullFrame_dB": 30.597,
-      "Entropy_Gain_bits": -0.0287,
-      "RMS_Contrast_Gain": -0.373
+      "Method": "0. Ảnh gốc (Raw 224×224)",
+      "Num_Images": 600,
+      "PSNR_dB": NaN,
+      "PSNR_Std": NaN,
+      "SSIM": NaN,
+      "SSIM_Std": NaN,
+      "Entropy_bits": 6.151,
+      "Entropy_Gain": 0.0,
+      "RMS_Contrast": 44.41,
+      "RMS_Gain": 0.0,
+      "InterHospital_Plasma_dRGB": 57.85,
+      "InterHospital_Plasma_dE": 16.01
     },
     {
-      "Method": "Median Filter (5x5)",
-      "PSNR_Valid_dB": 42.992,
-      "PSNR_Valid_Std": 0.851,
-      "SSIM_Valid": 0.9777,
-      "SSIM_Valid_Std": 0.0032,
-      "PSNR_FullFrame_dB": 38.846,
-      "Entropy_Gain_bits": -0.0442,
-      "RMS_Contrast_Gain": -0.305
+      "Method": "1. Gaussian Blur (5×5)",
+      "Num_Images": 600,
+      "PSNR_dB": 47.7,
+      "PSNR_Std": 4.27,
+      "SSIM": 0.994,
+      "SSIM_Std": 0.0033,
+      "Entropy_bits": 6.128,
+      "Entropy_Gain": -0.0235,
+      "RMS_Contrast": 44.17,
+      "RMS_Gain": -0.24,
+      "InterHospital_Plasma_dRGB": 57.56,
+      "InterHospital_Plasma_dE": 15.98
     },
     {
-      "Method": "Bilateral Filter (d=7)",
-      "PSNR_Valid_dB": 42.715,
-      "PSNR_Valid_Std": 0.634,
-      "SSIM_Valid": 0.9752,
-      "SSIM_Valid_Std": 0.0029,
-      "PSNR_FullFrame_dB": 41.608,
-      "Entropy_Gain_bits": -0.0482,
-      "RMS_Contrast_Gain": -0.525
+      "Method": "2. Bilateral Filter (d=7)",
+      "Num_Images": 600,
+      "PSNR_dB": 45.5,
+      "PSNR_Std": 3.24,
+      "SSIM": 0.9877,
+      "SSIM_Std": 0.0059,
+      "Entropy_bits": 6.098,
+      "Entropy_Gain": -0.0535,
+      "RMS_Contrast": 44.18,
+      "RMS_Gain": -0.23,
+      "InterHospital_Plasma_dRGB": 57.42,
+      "InterHospital_Plasma_dE": 15.96
     },
     {
-      "Method": "Gốc: Bilateral + CLAHE (clip=2.5)",
-      "PSNR_Valid_dB": 19.791,
-      "PSNR_Valid_Std": 1.023,
-      "SSIM_Valid": 0.8347,
-      "SSIM_Valid_Std": 0.0248,
-      "PSNR_FullFrame_dB": 20.425,
-      "Entropy_Gain_bits": 0.7924,
-      "RMS_Contrast_Gain": 20.002
+      "Method": "3. v1 Basic DIP (Bilateral + CLAHE 2.0)",
+      "Num_Images": 600,
+      "PSNR_dB": 20.05,
+      "PSNR_Std": 1.61,
+      "SSIM": 0.8472,
+      "SSIM_Std": 0.0248,
+      "Entropy_bits": 6.977,
+      "Entropy_Gain": 0.8254,
+      "RMS_Contrast": 56.98,
+      "RMS_Gain": 12.58,
+      "InterHospital_Plasma_dRGB": 37.87,
+      "InterHospital_Plasma_dE": 13.15
     },
     {
-      "Method": "Cải tiến 1.4: BorderClean + Bilateral + CLAHE (clip=2.0)",
-      "PSNR_Valid_dB": 20.808,
-      "PSNR_Valid_Std": 1.096,
-      "SSIM_Valid": 0.864,
-      "SSIM_Valid_Std": 0.0207,
-      "PSNR_FullFrame_dB": 10.391,
-      "Entropy_Gain_bits": 0.7107,
-      "RMS_Contrast_Gain": 17.605
+      "Method": "4. v1 Adaptive (Reinhard + Light CLAHE 1.5)",
+      "Num_Images": 600,
+      "PSNR_dB": 19.67,
+      "PSNR_Std": 1.83,
+      "SSIM": 0.8826,
+      "SSIM_Std": 0.0236,
+      "Entropy_bits": 6.793,
+      "Entropy_Gain": 0.642,
+      "RMS_Contrast": 52.85,
+      "RMS_Gain": 8.45,
+      "InterHospital_Plasma_dRGB": 6.5,
+      "InterHospital_Plasma_dE": 3.8
+    },
+    {
+      "Method": "5. Beer–Lambert Plasma WB (s=0.85)",
+      "Num_Images": 600,
+      "PSNR_dB": 24.16,
+      "PSNR_Std": 5.46,
+      "SSIM": 0.9895,
+      "SSIM_Std": 0.0105,
+      "Entropy_bits": 6.219,
+      "Entropy_Gain": 0.0672,
+      "RMS_Contrast": 45.83,
+      "RMS_Gain": 1.43,
+      "InterHospital_Plasma_dRGB": 11.06,
+      "InterHospital_Plasma_dE": 3.27
+    },
+    {
+      "Method": "6. v2 Physics-DIP Chốt (WB + Unsharp ★)",
+      "Num_Images": 600,
+      "PSNR_dB": 24.16,
+      "PSNR_Std": 5.46,
+      "SSIM": 0.9885,
+      "SSIM_Std": 0.0104,
+      "Entropy_bits": 6.225,
+      "Entropy_Gain": 0.0735,
+      "RMS_Contrast": 45.91,
+      "RMS_Gain": 1.51,
+      "InterHospital_Plasma_dRGB": 11.1,
+      "InterHospital_Plasma_dE": 3.27
     }
   ],
-  "segmentation_bccd": [
+  "hospital_plasma_convergence": [
     {
-      "Pipeline": "Gốc (Hybrid HSV+LAB + Adaptive ROI)",
-      "Num_Images": 358,
-      "Mean_IoU": 0.4091,
-      "Mean_Dice": 0.5744,
-      "HitRate_IoU_0.50": 0.1592,
-      "Center_Error_px": 35.05
+      "Method": "0. Ảnh gốc (Raw 224×224)",
+      "Hospital": "PBC",
+      "Plasma_R": 253.5,
+      "Plasma_G": 228.3,
+      "Plasma_B": 204.3,
+      "Plasma_L_star": 92.21,
+      "Plasma_a_star": 4.93,
+      "Plasma_b_star": 14.65
     },
     {
-      "Pipeline": "Cải tiến 1.4 (Dual-Zone + Lọc tiểu cầu)",
-      "Num_Images": 358,
-      "Mean_IoU": 0.8026,
-      "Mean_Dice": 0.8872,
-      "HitRate_IoU_0.50": 0.9972,
-      "Center_Error_px": 10.23
+      "Method": "0. Ảnh gốc (Raw 224×224)",
+      "Hospital": "Raabin",
+      "Plasma_R": 219.4,
+      "Plasma_G": 189.3,
+      "Plasma_B": 177.6,
+      "Plasma_L_star": 79.02,
+      "Plasma_a_star": 9.1,
+      "Plasma_b_star": 10.06
+    },
+    {
+      "Method": "0. Ảnh gốc (Raw 224×224)",
+      "Hospital": "Matek",
+      "Plasma_R": 241.9,
+      "Plasma_G": 238.0,
+      "Plasma_B": 236.5,
+      "Plasma_L_star": 94.41,
+      "Plasma_a_star": 1.07,
+      "Plasma_b_star": 1.36
+    },
+    {
+      "Method": "4. v1 Adaptive (Reinhard + Light CLAHE 1.5)",
+      "Hospital": "PBC",
+      "Plasma_R": 253.7,
+      "Plasma_G": 231.5,
+      "Plasma_B": 206.5,
+      "Plasma_L_star": 93.04,
+      "Plasma_a_star": 3.71,
+      "Plasma_b_star": 14.74
+    },
+    {
+      "Method": "4. v1 Adaptive (Reinhard + Light CLAHE 1.5)",
+      "Hospital": "Raabin",
+      "Plasma_R": 254.0,
+      "Plasma_G": 236.8,
+      "Plasma_B": 204.9,
+      "Plasma_L_star": 94.3,
+      "Plasma_a_star": 0.8,
+      "Plasma_b_star": 17.51
+    },
+    {
+      "Method": "4. v1 Adaptive (Reinhard + Light CLAHE 1.5)",
+      "Hospital": "Matek",
+      "Plasma_R": 249.1,
+      "Plasma_G": 230.4,
+      "Plasma_B": 208.4,
+      "Plasma_L_star": 92.42,
+      "Plasma_a_star": 2.72,
+      "Plasma_b_star": 13.11
+    },
+    {
+      "Method": "6. v2 Physics-DIP Chốt (WB + Unsharp ★)",
+      "Hospital": "PBC",
+      "Plasma_R": 231.5,
+      "Plasma_G": 230.8,
+      "Plasma_B": 230.9,
+      "Plasma_L_star": 91.66,
+      "Plasma_a_star": 0.13,
+      "Plasma_b_star": 0.02
+    },
+    {
+      "Method": "6. v2 Physics-DIP Chốt (WB + Unsharp ★)",
+      "Hospital": "Raabin",
+      "Plasma_R": 226.1,
+      "Plasma_G": 224.5,
+      "Plasma_B": 224.8,
+      "Plasma_L_star": 89.51,
+      "Plasma_a_star": 0.64,
+      "Plasma_b_star": 0.13
+    },
+    {
+      "Method": "6. v2 Physics-DIP Chốt (WB + Unsharp ★)",
+      "Hospital": "Matek",
+      "Plasma_R": 228.6,
+      "Plasma_G": 232.0,
+      "Plasma_B": 237.9,
+      "Plasma_L_star": 91.94,
+      "Plasma_a_star": 0.01,
+      "Plasma_b_star": -3.32
     }
   ],
-  "classification": [
+  "classification_4stages_official_14743": [
     {
-      "Model": "Baseline_OrigDIP_RF",
-      "Feature_Dim": 346,
-      "Val_Accuracy": 0.9384,
-      "Test_Accuracy": 0.6695,
-      "Test_Precision_Macro": 0.7176,
-      "Test_Recall_Macro": 0.6693,
-      "Test_F1_Macro": 0.6738,
-      "TestSimple_71_Accuracy": 0.7324,
-      "Train_Time_s": 6.06,
-      "Batch_Infer_Time_s": 0.135
+      "Model_Key": "stage1_ml_raw",
+      "Stage_Model": "Bậc 1a — ML Ảnh gốc (Raw 346-feat)",
+      "Val_Acc_PBC_Raabin": 86.73,
+      "Matek_Test_Acc": 31.85,
+      "Matek_Precision_Macro": 38.19,
+      "Matek_Recall_Macro": 28.43,
+      "Matek_F1_Macro": 23.89,
+      "EOS_F1": 1.66,
+      "LYM_F1": 27.87,
+      "MON_F1": 18.93,
+      "NEU_F1": 47.1,
+      "Train_Minutes_T4": 0.19
     },
     {
-      "Model": "Baseline_OrigDIP_SVM",
-      "Feature_Dim": 346,
-      "Val_Accuracy": 0.9351,
-      "Test_Accuracy": 0.6968,
-      "Test_Precision_Macro": 0.7252,
-      "Test_Recall_Macro": 0.6967,
-      "Test_F1_Macro": 0.6984,
-      "TestSimple_71_Accuracy": 0.831,
-      "Train_Time_s": 20.16,
-      "Batch_Infer_Time_s": 16.689
+      "Model_Key": "stage1_resnet50_raw",
+      "Stage_Model": "Bậc 1b — ResNet50 Ảnh gốc (Raw)",
+      "Val_Acc_PBC_Raabin": 99.48,
+      "Matek_Test_Acc": 91.34,
+      "Matek_Precision_Macro": 88.86,
+      "Matek_Recall_Macro": 86.33,
+      "Matek_F1_Macro": 87.25,
+      "EOS_F1": 89.85,
+      "LYM_F1": 89.07,
+      "MON_F1": 73.86,
+      "NEU_F1": 96.21,
+      "Train_Minutes_T4": 12.42
     },
     {
-      "Model": "Improved_1.4_RF",
-      "Feature_Dim": 418,
-      "Val_Accuracy": 0.996,
-      "Test_Accuracy": 0.8762,
-      "Test_Precision_Macro": 0.9001,
-      "Test_Recall_Macro": 0.8761,
-      "Test_F1_Macro": 0.8789,
-      "TestSimple_71_Accuracy": 0.8732,
-      "Train_Time_s": 6.64,
-      "Batch_Infer_Time_s": 0.188
+      "Model_Key": "stage2_resnet50_physics_dip",
+      "Stage_Model": "Bậc 2 — ResNet50 Physics-DIP (Beer-Lambert WB + Unsharp)",
+      "Val_Acc_PBC_Raabin": 99.48,
+      "Matek_Test_Acc": 90.86,
+      "Matek_Precision_Macro": 88.0,
+      "Matek_Recall_Macro": 85.49,
+      "Matek_F1_Macro": 86.34,
+      "EOS_F1": 90.7,
+      "LYM_F1": 89.04,
+      "MON_F1": 69.46,
+      "NEU_F1": 96.17,
+      "Train_Minutes_T4": 11.67
     },
     {
-      "Model": "Improved_1.4_SVM_RBF",
-      "Feature_Dim": 418,
-      "Val_Accuracy": 0.9839,
-      "Test_Accuracy": 0.8725,
-      "Test_Precision_Macro": 0.8899,
-      "Test_Recall_Macro": 0.8725,
-      "Test_F1_Macro": 0.8747,
-      "TestSimple_71_Accuracy": 0.9014,
-      "Train_Time_s": 14.66,
-      "Batch_Infer_Time_s": 14.641
-    },
-    {
-      "Model": "Improved_1.4_HistGB",
-      "Feature_Dim": 418,
-      "Val_Accuracy": 0.998,
-      "Test_Accuracy": 0.9381,
-      "Test_Precision_Macro": 0.9426,
-      "Test_Recall_Macro": 0.9382,
-      "Test_F1_Macro": 0.9389,
-      "TestSimple_71_Accuracy": 0.9014,
-      "Train_Time_s": 56.33,
-      "Batch_Infer_Time_s": 0.319
-    },
-    {
-      "Model": "Improved_1.4_SoftVoting_Ensemble",
-      "Feature_Dim": 418,
-      "Val_Accuracy": 0.992,
-      "Test_Accuracy": 0.8854,
-      "Test_Precision_Macro": 0.9041,
-      "Test_Recall_Macro": 0.8854,
-      "Test_F1_Macro": 0.8878,
-      "TestSimple_71_Accuracy": 0.9155,
-      "Train_Time_s": 101.27,
-      "Batch_Infer_Time_s": 14.625
+      "Model_Key": "stage3_resnet50_cbam_physics",
+      "Stage_Model": "Bậc 3b — ResNet50+CBAM (Physics-DIP + Stain-Aug + TTA)",
+      "Val_Acc_PBC_Raabin": 99.45,
+      "Matek_Test_Acc": 93.11,
+      "Matek_Precision_Macro": 90.62,
+      "Matek_Recall_Macro": 89.89,
+      "Matek_F1_Macro": 90.09,
+      "EOS_F1": 96.64,
+      "LYM_F1": 91.23,
+      "MON_F1": 74.95,
+      "NEU_F1": 97.56,
+      "Train_Minutes_T4": 12.27
     }
   ],
-  "ablation_1_4_steps": [
+  "evolution_4phases": [
     {
-      "Ablation_Step": "0. Gốc (Adaptive ROI + 346 đặc trưng)",
-      "Feature_Dim": 346,
-      "Classifier": "HistGradientBoosting",
-      "Test_Accuracy": 0.6208,
-      "Test_F1_Macro": 0.611
+      "Phase": "Chặng 1a — ML truyền thống (Raw)",
+      "Dataset_Protocol": "BCCD Kaggle (2,487 Test)",
+      "Model": "SVM / RF (346-feat Raw)",
+      "Test_Acc_Pct": 40.53,
+      "Macro_F1_Pct": 41.29,
+      "Key_Finding": "Không hiệu quả trên ảnh thô, cần chuyển sang DIP & Deep Learning"
     },
     {
-      "Ablation_Step": "1. + BorderClean, Fixed-Scale ROI & Màu Nhân-Bào tương cơ bản (354)",
-      "Feature_Dim": 354,
-      "Classifier": "HistGradientBoosting",
-      "Test_Accuracy": 0.8713,
-      "Test_F1_Macro": 0.8732
+      "Phase": "Chặng 1b — ML truyền thống (DIP)",
+      "Dataset_Protocol": "BCCD Kaggle (2,487 Test)",
+      "Model": "SVM (Bilateral + CLAHE + ROI)",
+      "Test_Acc_Pct": 68.88,
+      "Macro_F1_Pct": 68.99,
+      "Key_Finding": "Cải thiện mạnh (+28.4%) nhưng trần ML cổ điển vẫn dừng dưới 70%"
     },
     {
-      "Ablation_Step": "2. + Hình thái học, Độ lõm Concavity & 7 Hu Moments (375)",
-      "Feature_Dim": 375,
-      "Classifier": "HistGradientBoosting",
-      "Test_Accuracy": 0.9103,
-      "Test_F1_Macro": 0.911
+      "Phase": "Chặng 2 — Deep Learning trên BCCD",
+      "Dataset_Protocol": "BCCD Kaggle (2,487 Test)",
+      "Model": "ResNet50 / MobileNetV2",
+      "Test_Acc_Pct": 89.87,
+      "Macro_F1_Pct": 90.04,
+      "Key_Finding": "BCCD chỉ nhân bản xoay từ ~348 tế bào gốc & có lỗi nhãn, kết quả không ổn định"
     },
     {
-      "Ablation_Step": "3. + Độ thô Nhiễm sắc & Chỉ số Huyết học Eos/Mono (385)",
-      "Feature_Dim": 385,
-      "Classifier": "HistGradientBoosting",
-      "Test_Accuracy": 0.9373,
-      "Test_F1_Macro": 0.938
+      "Phase": "Chặng 3 — Cross-Domain v1 (Reinhard+CLAHE)",
+      "Dataset_Protocol": "PBC+Raabin -> Unseen Matek (14,743)",
+      "Model": "ResNet50+CBAM (Reinhard + CLAHE + ROI)",
+      "Test_Acc_Pct": 88.03,
+      "Macro_F1_Pct": 83.74,
+      "Key_Finding": "Đánh giá khách quan nhưng Reinhard/CLAHE làm tối nền & tụt F1 Monocyte (60.85%)"
     },
     {
-      "Ablation_Step": "4. + Kết cấu Vi thể High-Res 128x128 GLCM + LBP (Đầy đủ 418)",
-      "Feature_Dim": 418,
-      "Classifier": "HistGradientBoosting",
-      "Test_Accuracy": 0.9381,
-      "Test_F1_Macro": 0.9389
+      "Phase": "Chặng 4a — Cross-Domain v2 (Raw Baseline)",
+      "Dataset_Protocol": "PBC+Raabin -> Unseen Matek (14,743)",
+      "Model": "ResNet50 Raw (Bậc 1b)",
+      "Test_Acc_Pct": 91.34,
+      "Macro_F1_Pct": 87.25,
+      "Key_Finding": "Mốc đối chiếu CNN chuẩn không xử lý ảnh trên bệnh viện Đức"
+    },
+    {
+      "Phase": "Chặng 4b ★ — Cross-Domain v2 (CHỐT ỨNG DỤNG)",
+      "Dataset_Protocol": "PBC+Raabin -> Unseen Matek (14,743)",
+      "Model": "ResNet50+CBAM (Physics-DIP + Stain-Aug + TTA)",
+      "Test_Acc_Pct": 93.11,
+      "Macro_F1_Pct": 90.09,
+      "Key_Finding": "Vượt trội mọi mốc (+1.77% Acc, +2.84% Macro-F1, 96.64% EOS F1) — chốt làm ứng dụng"
     }
   ],
-  "per_class_best_improved": [
+  "roc_pr_sample_eval": [
     {
-      "Class": "EOSINOPHIL",
-      "Precision": 0.9372,
-      "Recall": 0.862,
-      "F1_Score": 0.898,
-      "Support": 623
+      "Model_Key": "stage1_ml_raw",
+      "Stage_Model": "Bậc 1a — ML Raw (346-feat)",
+      "Eval_Samples": 800,
+      "Sample_Acc_Pct": 29.75,
+      "Sample_Macro_F1_Pct": 25.58,
+      "Macro_ROC_AUC": 0.6147,
+      "Macro_PR_AP": 0.3488,
+      "EOS_AUC": 0.6032,
+      "LYM_AUC": 0.6947,
+      "MON_AUC": 0.5007,
+      "NEU_AUC": 0.6603,
+      "EOS_AP": 0.2956,
+      "LYM_AP": 0.4789,
+      "MON_AP": 0.2567,
+      "NEU_AP": 0.3641
     },
     {
-      "Class": "LYMPHOCYTE",
-      "Precision": 0.9984,
-      "Recall": 0.9935,
-      "F1_Score": 0.996,
-      "Support": 620
+      "Model_Key": "stage1_resnet50_raw",
+      "Stage_Model": "Bậc 1b — ResNet50 Raw",
+      "Eval_Samples": 800,
+      "Sample_Acc_Pct": 88.62,
+      "Sample_Macro_F1_Pct": 88.65,
+      "Macro_ROC_AUC": 0.9632,
+      "Macro_PR_AP": 0.935,
+      "EOS_AUC": 0.9704,
+      "LYM_AUC": 0.9782,
+      "MON_AUC": 0.9176,
+      "NEU_AUC": 0.9867,
+      "EOS_AP": 0.9605,
+      "LYM_AP": 0.9169,
+      "MON_AP": 0.8832,
+      "NEU_AP": 0.9796
     },
     {
-      "Class": "MONOCYTE",
-      "Precision": 1.0,
-      "Recall": 0.9484,
-      "F1_Score": 0.9735,
-      "Support": 620
+      "Model_Key": "stage2_resnet50_physics_dip",
+      "Stage_Model": "Bậc 2 — ResNet50 Physics-DIP",
+      "Eval_Samples": 800,
+      "Sample_Acc_Pct": 88.5,
+      "Sample_Macro_F1_Pct": 88.48,
+      "Macro_ROC_AUC": 0.9512,
+      "Macro_PR_AP": 0.8852,
+      "EOS_AUC": 0.9781,
+      "LYM_AUC": 0.9567,
+      "MON_AUC": 0.8824,
+      "NEU_AUC": 0.9875,
+      "EOS_AP": 0.9743,
+      "LYM_AP": 0.763,
+      "MON_AP": 0.8328,
+      "NEU_AP": 0.9708
     },
     {
-      "Class": "NEUTROPHIL",
-      "Precision": 0.835,
-      "Recall": 0.9487,
-      "F1_Score": 0.8882,
-      "Support": 624
-    },
-    {
-      "Class": "Macro Avg",
-      "Precision": 0.9426,
-      "Recall": 0.9382,
-      "F1_Score": 0.9389,
-      "Support": 2487
+      "Model_Key": "stage3_resnet50_cbam_physics",
+      "Stage_Model": "Bậc 3b ★ — ResNet50+CBAM Physics-DIP + TTA",
+      "Eval_Samples": 800,
+      "Sample_Acc_Pct": 92.12,
+      "Sample_Macro_F1_Pct": 92.12,
+      "Macro_ROC_AUC": 0.9709,
+      "Macro_PR_AP": 0.932,
+      "EOS_AUC": 0.9916,
+      "LYM_AUC": 0.9768,
+      "MON_AUC": 0.9201,
+      "NEU_AUC": 0.995,
+      "EOS_AP": 0.9894,
+      "LYM_AP": 0.8731,
+      "MON_AP": 0.887,
+      "NEU_AP": 0.9786
     }
   ],
-  "speed_cpu": [
+  "speed_benchmark": [
     {
-      "Pipeline": "Gốc End-to-End (Baseline_OrigDIP_SVM)",
-      "Latency_ms_per_img": 15.96,
-      "Throughput_FPS": 62.68
+      "Category": "Tiền xử lý",
+      "Component_or_Pipeline": "1. Auto Border Clean (2 ngưỡng trễ)",
+      "Device": "CPU",
+      "Latency_ms_per_img": 0.79,
+      "Throughput_FPS": 1268.6
     },
     {
-      "Pipeline": "Cải tiến 1.4 End-to-End (Improved_1.4_HistGB)",
-      "Latency_ms_per_img": 48.18,
-      "Throughput_FPS": 20.75
+      "Category": "Tiền xử lý",
+      "Component_or_Pipeline": "2. Beer–Lambert Plasma WB",
+      "Device": "CPU",
+      "Latency_ms_per_img": 7.77,
+      "Throughput_FPS": 128.66
     },
     {
-      "Pipeline": "Chỉ Tiền xử lý + Phân đoạn Song vùng 1.4",
-      "Latency_ms_per_img": 11.4,
-      "Throughput_FPS": 87.71
+      "Category": "Tiền xử lý",
+      "Component_or_Pipeline": "3. Gentle Unsharp Masking",
+      "Device": "CPU",
+      "Latency_ms_per_img": 0.41,
+      "Throughput_FPS": 2415.5
+    },
+    {
+      "Category": "Tiền xử lý",
+      "Component_or_Pipeline": "4. Full Physics-DIP v2 (224×224)",
+      "Device": "CPU",
+      "Latency_ms_per_img": 10.93,
+      "Throughput_FPS": 91.47
+    },
+    {
+      "Category": "End-to-End",
+      "Component_or_Pipeline": "Bậc 1a — ML Raw (346-feat + HistGB)",
+      "Device": "CPU",
+      "Latency_ms_per_img": 9.84,
+      "Throughput_FPS": 101.6
+    },
+    {
+      "Category": "End-to-End",
+      "Component_or_Pipeline": "Bậc 1b — ResNet50 Raw",
+      "Device": "CPU",
+      "Latency_ms_per_img": 63.39,
+      "Throughput_FPS": 15.78
+    },
+    {
+      "Category": "End-to-End",
+      "Component_or_Pipeline": "Bậc 2 — ResNet50 Physics-DIP",
+      "Device": "CPU",
+      "Latency_ms_per_img": 73.33,
+      "Throughput_FPS": 13.64
+    },
+    {
+      "Category": "End-to-End",
+      "Component_or_Pipeline": "Bậc 3b — ResNet50+CBAM (Single-Pass)",
+      "Device": "CPU",
+      "Latency_ms_per_img": 74.12,
+      "Throughput_FPS": 13.49
+    },
+    {
+      "Category": "End-to-End",
+      "Component_or_Pipeline": "Bậc 3b ★ — ResNet50+CBAM + 3× TTA",
+      "Device": "CPU",
+      "Latency_ms_per_img": 195.13,
+      "Throughput_FPS": 5.12
     }
   ]
 }
