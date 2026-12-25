@@ -104,13 +104,14 @@ def compute_views(img_bgr: np.ndarray, wb_strength: float, sharpen_amount: float
 def main():
     parser = argparse.ArgumentParser(description="Demo tương tác Physics-DIP v2 vs v1 (Mục 1.2 — Trường).")
     parser.add_argument("--headless-check", action="store_true", help="Chạy kiểm thử không cần GUI và thoát.")
+    parser.add_argument("--save-snapshot", type=str, default=None, help="Lưu ảnh chụp giao diện khi chạy headless.")
     args = parser.parse_args()
 
     if args.headless_check:
         import matplotlib
         matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from matplotlib.widgets import RadioButtons, Slider
+    from matplotlib.widgets import Button, RadioButtons, Slider
 
     catalog = load_sample_catalog()
     ref_stats = load_reinhard_ref_stats()
@@ -127,28 +128,33 @@ def main():
 
     # 6 ô hiển thị (2 hàng × 3 cột) bên phải, bảng điều khiển bên trái
     axes = [
-        fig.add_axes([0.21, 0.54, 0.23, 0.34]),
-        fig.add_axes([0.47, 0.54, 0.23, 0.34]),
+        fig.add_axes([0.22, 0.54, 0.225, 0.34]),
+        fig.add_axes([0.475, 0.54, 0.225, 0.34]),
         fig.add_axes([0.73, 0.54, 0.24, 0.34]),
-        fig.add_axes([0.21, 0.14, 0.23, 0.33]),
-        fig.add_axes([0.47, 0.14, 0.23, 0.33]),
-        fig.add_axes([0.73, 0.14, 0.24, 0.33]),
+        fig.add_axes([0.22, 0.12, 0.225, 0.33]),
+        fig.add_axes([0.475, 0.12, 0.225, 0.33]),
+        fig.add_axes([0.73, 0.12, 0.24, 0.33]),
     ]
 
-    ax_radio_src = fig.add_axes([0.02, 0.68, 0.15, 0.18], facecolor="#f8fafc")
-    ax_radio_cls = fig.add_axes([0.02, 0.42, 0.15, 0.22], facecolor="#f8fafc")
-    ax_sl_wb = fig.add_axes([0.03, 0.30, 0.14, 0.035])
-    ax_sl_amt = fig.add_axes([0.03, 0.22, 0.14, 0.035])
-    ax_sl_sig = fig.add_axes([0.03, 0.14, 0.14, 0.035])
+    ax_radio_src = fig.add_axes([0.02, 0.70, 0.155, 0.17], facecolor="#f8fafc")
+    ax_radio_cls = fig.add_axes([0.02, 0.45, 0.155, 0.21], facecolor="#f8fafc")
+    ax_sl_wb = fig.add_axes([0.02, 0.34, 0.125, 0.032])
+    ax_sl_amt = fig.add_axes([0.02, 0.25, 0.125, 0.032])
+    ax_sl_sig = fig.add_axes([0.02, 0.16, 0.125, 0.032])
+    ax_btn_reset = fig.add_axes([0.02, 0.08, 0.155, 0.045])
 
     ax_radio_src.set_title("Bệnh viện (Domain)", fontsize=9.5, fontweight="bold")
     ax_radio_cls.set_title("Dòng Bạch cầu", fontsize=9.5, fontweight="bold")
+    ax_sl_wb.set_title("WB strength (s)", loc="left", fontsize=9.2, fontweight="bold", pad=4)
+    ax_sl_amt.set_title("Unsharp amount (α)", loc="left", fontsize=9.2, fontweight="bold", pad=4)
+    ax_sl_sig.set_title("Gaussian sigma (σ)", loc="left", fontsize=9.2, fontweight="bold", pad=4)
 
     radio_src = RadioButtons(ax_radio_src, HOSPITALS, active=HOSPITALS.index(state["src"]))
     radio_cls = RadioButtons(ax_radio_cls, WBC_CLASSES, active=WBC_CLASSES.index(state["cls"]))
-    sl_wb = Slider(ax_sl_wb, "WB s", 0.0, 1.0, valinit=state["wb"], valstep=0.05)
-    sl_amt = Slider(ax_sl_amt, "Unsharp α", 0.0, 1.2, valinit=state["amount"], valstep=0.05)
-    sl_sig = Slider(ax_sl_sig, "Sigma σ", 0.5, 2.5, valinit=state["sigma"], valstep=0.1)
+    sl_wb = Slider(ax_sl_wb, "", 0.0, 1.0, valinit=state["wb"], valstep=0.05, valfmt="%.2f")
+    sl_amt = Slider(ax_sl_amt, "", 0.0, 1.2, valinit=state["amount"], valstep=0.05, valfmt="%.2f")
+    sl_sig = Slider(ax_sl_sig, "", 0.5, 2.5, valinit=state["sigma"], valstep=0.1, valfmt="%.1f")
+    btn_reset = Button(ax_btn_reset, "Mặc định v2 (0.85 / 0.35 / 1.0)")
 
     def redraw(_=None):
         im = catalog[(state["src"], state["cls"])]
@@ -222,14 +228,22 @@ def main():
         state["sigma"] = float(val)
         redraw()
 
+    def on_reset(_):
+        sl_wb.reset()
+        sl_amt.reset()
+        sl_sig.reset()
+
     radio_src.on_clicked(on_src)
     radio_cls.on_clicked(on_cls)
     sl_wb.on_changed(on_wb)
     sl_amt.on_changed(on_amt)
     sl_sig.on_changed(on_sig)
+    btn_reset.on_clicked(on_reset)
 
     redraw()
     if args.headless_check:
+        if args.save_snapshot:
+            fig.savefig(args.save_snapshot, dpi=150)
         print("Headless check OK: demo_physics_dip_truong.py dựng đủ 6 khung & thông số trực tiếp!")
         plt.close(fig)
         return
