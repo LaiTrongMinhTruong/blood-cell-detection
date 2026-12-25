@@ -1,7 +1,7 @@
 # KỊCH BẢN BÁO CÁO & BẢO VỆ ĐỒ ÁN XỬ LÝ ẢNH SỐ (CHI TIẾT — CROSS-DOMAIN v2)
 
 - **Sinh viên trình bày**: **Lại Trọng Minh Trường** — MSSV: `21110934`
-- **Giảng viên chấm**: ThS. Võ Lê Phúc Hậu
+- **Giảng viên chấm**: Thầy Phù Khắc Anh
 - **Phạm vi đảm nhận chính thức (110 / 330 điểm)**:
   - **Mục `1.1` (20đ)**: Phân tích bài toán, đặc điểm ảnh đầu vào đa bệnh viện & sơ đồ Pipeline tổng thể.
   - **Mục `1.2` (20đ)**: Cài đặt Tiền xử lý & Tăng cường ảnh chuẩn vật lý `Physics-DIP v2`, minh họa trước/sau & giải thích lý do chọn/loại kỹ thuật.
@@ -14,7 +14,7 @@
 
 ## 🎯 CHIẾN LƯỢC ĐI BÀI & CÁCH GHI ĐIỂM TỐI ĐA VỚI GIẢNG VIÊN
 
-Đi theo **mạch tư duy nghiên cứu thực nghiệm** (vừa khớp đúng luồng chốt của nhóm, vừa đọc rõ số mục trên phiếu chấm để cô/thầy tick điểm trực tiếp):
+Đi theo **mạch tư duy nghiên cứu thực nghiệm** (vừa khớp đúng luồng chốt của nhóm, vừa đọc rõ số mục trên phiếu chấm để thầy tick điểm trực tiếp):
 
 > **Mục `1.1`** *(Bài toán, Domain Shift 3 bệnh viện & Sơ đồ Pipeline v2)*
 > ➔ **Mục `2.1`** *(Vì sao bỏ BCCD → nâng cấp 3 bệnh viện 40,155 ảnh, chia tập 0% rò rỉ & Class Weights)*
@@ -27,7 +27,7 @@
 ## PHẦN 1 — MỤC 1.1: PHÂN TÍCH BÀI TOÁN, ĐẶC ĐIỂM ẢNH ĐẦU VÀO & PIPELINE TỔNG THỂ (20đ | ~1.5 phút)
 
 ### 1.1. Lời dẫn mở bài (Nêu rõ bài toán & câu chuyện tiến hóa)
-> *"Thưa cô, em là Lại Trọng Minh Trường, phụ trách các mục 1.1, 1.2, 2.1, 2.2 và khung nội dung báo cáo 3.1. Trước tiên em xin trình bày **Mục 1.1**: phân tích bài toán, đặc điểm ảnh đầu vào và sơ đồ pipeline tổng thể đã chốt của nhóm."*
+> *"Thưa thầy, em là Lại Trọng Minh Trường, phụ trách các mục 1.1, 1.2, 2.1, 2.2 và khung nội dung báo cáo 3.1. Trước tiên em xin trình bày **Mục 1.1**: phân tích bài toán, đặc điểm ảnh đầu vào và sơ đồ pipeline tổng thể đã chốt của nhóm."*
 
 ### 1.2. Bốn đặc điểm cốt lõi của ảnh đầu vào (Đủ 4 ý bắt buộc của barem)
 1. **Bài toán & đặc điểm hình thái sinh học 4 dòng Bạch cầu trưởng thành** (nhuộm Giemsa/Wright):
@@ -137,10 +137,10 @@ source .venv/bin/activate
 python docs/baocaochoTruong/demo_physics_dip_truong.py
 ```
 **Thao tác trình diễn 4 bước ngắn gọn, cực kỳ thuyết phục:**
-1. **Bước 1 (Chứng minh Domain Shift & Beer–Lambert WB)**: Chọn `Raabin` + `MONOCYTE`. Chỉ vào **Ô 1** (nền tối hồng nâu RGB `231, 189, 173`) và **Ô 2** (mặt nạ màu xanh ngọc chỉ lấy đúng nền huyết tương trống, không dính tế bào). Kéo thanh trượt **`WB s`** từ **`0.00 → 0.85`** → cô thấy ngay **Ô 3** chuyển nền về trắng trung tính `~(228, 224, 224)` trong khi nhân & bào tương vẫn cực tự nhiên!
+1. **Bước 1 (Chứng minh Domain Shift & Beer–Lambert WB)**: Chọn `Raabin` + `MONOCYTE`. Chỉ vào **Ô 1** (nền tối hồng nâu RGB `231, 189, 173`) và **Ô 2** (mặt nạ màu xanh ngọc chỉ lấy đúng nền huyết tương trống, không dính tế bào). Kéo thanh trượt **`WB s`** từ **`0.00 → 0.85`** → thầy thấy ngay **Ô 3** chuyển nền về trắng trung tính `~(228, 224, 224)` trong khi nhân & bào tương vẫn cực tự nhiên!
 2. **Bước 2 (Chứng minh v2 vượt v1 ngay trên cùng 1 màn hình)**: So trực tiếp **Ô 3 (`v2 Physics-DIP ★`)** với **Ô 4 (`v1 Basic Bilateral+CLAHE`)** và **Ô 5 (`v1 Adaptive Reinhard+CLAHE`)**: chỉ rõ `SSIM` của v2 đạt `~0.98–0.99` còn v1 CLAHE tụt xuống `~0.85`, và **Ô 6 (Histogram kênh L\*)** cho thấy CLAHE kéo tụt đỉnh sáng nền xuống làm tối ảnh, còn v2 giữ nguyên hình dạng phân bố sáng!
 3. **Bước 3 (Chuyển bệnh viện & dòng tế bào)**: Bấm chọn `Matek` + `EOSINOPHIL`, kéo nhẹ thanh **`Unsharp α`** từ `0.0 → 0.35 → 1.0` để minh họa vì sao chọn **`α = 0.35`** (đủ sắc nét vi hạt đỏ-cam mà chưa bị gai nhiễu như `α = 1.0`).
-4. **Bước 4 (Nếu cô muốn xem dự đoán trên App nhóm)**: Chuyển sang tab Streamlit (`streamlit run app/streamlit_app.py`), chọn 1 ảnh Matek → cho thấy Bậc 3b ★ dự đoán chính xác kèm **Grad-CAM** khóa chặt vào đúng tế bào bạch cầu.
+4. **Bước 4 (Nếu thầy muốn xem dự đoán trên App nhóm)**: Chuyển sang tab Streamlit (`streamlit run app/streamlit_app.py`), chọn 1 ảnh Matek → cho thấy Bậc 3b ★ dự đoán chính xác kèm **Grad-CAM** khóa chặt vào đúng tế bào bạch cầu.
 
 ---
 
