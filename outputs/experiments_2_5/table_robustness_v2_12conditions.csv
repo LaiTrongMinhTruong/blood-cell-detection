@@ -1,0 +1,49 @@
+﻿condition,condition_label,group,model,accuracy_pct,macro_f1_pct
+clean,Ảnh chuẩn (Clean),0. Chuẩn (Clean),Bậc 1a — ML Raw,32.5,28.82
+clean,Ảnh chuẩn (Clean),0. Chuẩn (Clean),Bậc 1b — ResNet50 Raw,86.67,86.32
+clean,Ảnh chuẩn (Clean),0. Chuẩn (Clean),Bậc 2 — ResNet50 Physics-DIP,90.0,89.94
+clean,Ảnh chuẩn (Clean),0. Chuẩn (Clean),Bậc 3b — ResNet50+CBAM + 3×TTA,92.5,92.49
+dark_gamma_1.8,Thiếu sáng (Gamma 1.8),1. Ánh sáng & Tương phản,Bậc 1a — ML Raw,33.33,27.44
+dark_gamma_1.8,Thiếu sáng (Gamma 1.8),1. Ánh sáng & Tương phản,Bậc 1b — ResNet50 Raw,90.0,89.88
+dark_gamma_1.8,Thiếu sáng (Gamma 1.8),1. Ánh sáng & Tương phản,Bậc 2 — ResNet50 Physics-DIP,90.83,90.67
+dark_gamma_1.8,Thiếu sáng (Gamma 1.8),1. Ánh sáng & Tương phản,Bậc 3b — ResNet50+CBAM + 3×TTA,93.33,93.31
+bright_overexposed,Dư sáng (+45),1. Ánh sáng & Tương phản,Bậc 1a — ML Raw,35.83,26.14
+bright_overexposed,Dư sáng (+45),1. Ánh sáng & Tương phản,Bậc 1b — ResNet50 Raw,68.33,65.35
+bright_overexposed,Dư sáng (+45),1. Ánh sáng & Tương phản,Bậc 2 — ResNet50 Physics-DIP,67.5,64.82
+bright_overexposed,Dư sáng (+45),1. Ánh sáng & Tương phản,Bậc 3b — ResNet50+CBAM + 3×TTA,60.0,52.64
+low_contrast,Tương phản thấp,1. Ánh sáng & Tương phản,Bậc 1a — ML Raw,46.67,33.24
+low_contrast,Tương phản thấp,1. Ánh sáng & Tương phản,Bậc 1b — ResNet50 Raw,88.33,88.1
+low_contrast,Tương phản thấp,1. Ánh sáng & Tương phản,Bậc 2 — ResNet50 Physics-DIP,89.17,89.27
+low_contrast,Tương phản thấp,1. Ánh sáng & Tương phản,Bậc 3b — ResNet50+CBAM + 3×TTA,91.67,91.59
+gaussian_noise_s25,Nhiễu Gaussian (σ=25),2. Nhiễu ảnh (Noise),Bậc 1a — ML Raw,24.17,18.13
+gaussian_noise_s25,Nhiễu Gaussian (σ=25),2. Nhiễu ảnh (Noise),Bậc 1b — ResNet50 Raw,89.17,89.13
+gaussian_noise_s25,Nhiễu Gaussian (σ=25),2. Nhiễu ảnh (Noise),Bậc 2 — ResNet50 Physics-DIP,84.17,83.32
+gaussian_noise_s25,Nhiễu Gaussian (σ=25),2. Nhiễu ảnh (Noise),Bậc 3b — ResNet50+CBAM + 3×TTA,88.33,88.25
+salt_pepper_p03,Nhiễu Muối tiêu (3%),2. Nhiễu ảnh (Noise),Bậc 1a — ML Raw,33.33,24.94
+salt_pepper_p03,Nhiễu Muối tiêu (3%),2. Nhiễu ảnh (Noise),Bậc 1b — ResNet50 Raw,81.67,81.2
+salt_pepper_p03,Nhiễu Muối tiêu (3%),2. Nhiễu ảnh (Noise),Bậc 2 — ResNet50 Physics-DIP,70.83,68.07
+salt_pepper_p03,Nhiễu Muối tiêu (3%),2. Nhiễu ảnh (Noise),Bậc 3b — ResNet50+CBAM + 3×TTA,79.17,76.59
+gaussian_blur_7,Mờ Gaussian (7×7),3. Độ mờ (Blur),Bậc 1a — ML Raw,27.5,23.32
+gaussian_blur_7,Mờ Gaussian (7×7),3. Độ mờ (Blur),Bậc 1b — ResNet50 Raw,86.67,86.32
+gaussian_blur_7,Mờ Gaussian (7×7),3. Độ mờ (Blur),Bậc 2 — ResNet50 Physics-DIP,88.33,88.46
+gaussian_blur_7,Mờ Gaussian (7×7),3. Độ mờ (Blur),Bậc 3b — ResNet50+CBAM + 3×TTA,92.5,92.49
+motion_blur_13,Mờ chuyển động (13px),3. Độ mờ (Blur),Bậc 1a — ML Raw,27.5,23.75
+motion_blur_13,Mờ chuyển động (13px),3. Độ mờ (Blur),Bậc 1b — ResNet50 Raw,78.33,77.94
+motion_blur_13,Mờ chuyển động (13px),3. Độ mờ (Blur),Bậc 2 — ResNet50 Physics-DIP,81.67,81.82
+motion_blur_13,Mờ chuyển động (13px),3. Độ mờ (Blur),Bậc 3b — ResNet50+CBAM + 3×TTA,90.83,90.85
+rotate_35,Xoay góc 35°,4. Hình học / Xoay góc,Bậc 1a — ML Raw,30.0,24.69
+rotate_35,Xoay góc 35°,4. Hình học / Xoay góc,Bậc 1b — ResNet50 Raw,90.0,89.95
+rotate_35,Xoay góc 35°,4. Hình học / Xoay góc,Bậc 2 — ResNet50 Physics-DIP,89.17,89.25
+rotate_35,Xoay góc 35°,4. Hình học / Xoay góc,Bậc 3b — ResNet50+CBAM + 3×TTA,93.33,93.35
+rotate_90,Xoay góc 90°,4. Hình học / Xoay góc,Bậc 1a — ML Raw,29.17,25.39
+rotate_90,Xoay góc 90°,4. Hình học / Xoay góc,Bậc 1b — ResNet50 Raw,90.0,89.83
+rotate_90,Xoay góc 90°,4. Hình học / Xoay góc,Bậc 2 — ResNet50 Physics-DIP,91.67,91.66
+rotate_90,Xoay góc 90°,4. Hình học / Xoay góc,Bậc 3b — ResNet50+CBAM + 3×TTA,91.67,91.71
+low_res_0.5x,Độ phân giải 0.5×,5. Giảm độ phân giải,Bậc 1a — ML Raw,30.83,25.81
+low_res_0.5x,Độ phân giải 0.5×,5. Giảm độ phân giải,Bậc 1b — ResNet50 Raw,86.67,86.32
+low_res_0.5x,Độ phân giải 0.5×,5. Giảm độ phân giải,Bậc 2 — ResNet50 Physics-DIP,89.17,89.27
+low_res_0.5x,Độ phân giải 0.5×,5. Giảm độ phân giải,Bậc 3b — ResNet50+CBAM + 3×TTA,92.5,92.49
+low_res_0.25x,Độ phân giải 0.25×,5. Giảm độ phân giải,Bậc 1a — ML Raw,25.0,21.15
+low_res_0.25x,Độ phân giải 0.25×,5. Giảm độ phân giải,Bậc 1b — ResNet50 Raw,82.5,82.09
+low_res_0.25x,Độ phân giải 0.25×,5. Giảm độ phân giải,Bậc 2 — ResNet50 Physics-DIP,85.0,85.12
+low_res_0.25x,Độ phân giải 0.25×,5. Giảm độ phân giải,Bậc 3b — ResNet50+CBAM + 3×TTA,91.67,91.63

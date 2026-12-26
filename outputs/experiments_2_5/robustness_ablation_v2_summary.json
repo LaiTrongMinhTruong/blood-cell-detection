@@ -1,0 +1,266 @@
+{
+  "robustness_sample_size": 120,
+  "ablation_inference_sample_size": 200,
+  "overall_stressed_11_conditions": [
+    {
+      "model": "Bậc 1a — ML Raw",
+      "mean_stressed_acc": 31.21,
+      "mean_stressed_f1": 24.91
+    },
+    {
+      "model": "Bậc 1b — ResNet50 Raw",
+      "mean_stressed_acc": 84.7,
+      "mean_stressed_f1": 84.19
+    },
+    {
+      "model": "Bậc 2 — ResNet50 Physics-DIP",
+      "mean_stressed_acc": 84.32,
+      "mean_stressed_f1": 83.79
+    },
+    {
+      "model": "Bậc 3b — ResNet50+CBAM + 3×TTA",
+      "mean_stressed_acc": 87.73,
+      "mean_stressed_f1": 86.81
+    }
+  ],
+  "by_group": [
+    {
+      "group": "0. Chuẩn (Clean)",
+      "model": "Bậc 1a — ML Raw",
+      "mean_acc_pct": 32.5,
+      "mean_f1_pct": 28.82
+    },
+    {
+      "group": "0. Chuẩn (Clean)",
+      "model": "Bậc 1b — ResNet50 Raw",
+      "mean_acc_pct": 86.67,
+      "mean_f1_pct": 86.32
+    },
+    {
+      "group": "0. Chuẩn (Clean)",
+      "model": "Bậc 2 — ResNet50 Physics-DIP",
+      "mean_acc_pct": 90.0,
+      "mean_f1_pct": 89.94
+    },
+    {
+      "group": "0. Chuẩn (Clean)",
+      "model": "Bậc 3b — ResNet50+CBAM + 3×TTA",
+      "mean_acc_pct": 92.5,
+      "mean_f1_pct": 92.49
+    },
+    {
+      "group": "1. Ánh sáng & Tương phản",
+      "model": "Bậc 1a — ML Raw",
+      "mean_acc_pct": 38.61,
+      "mean_f1_pct": 28.94
+    },
+    {
+      "group": "1. Ánh sáng & Tương phản",
+      "model": "Bậc 1b — ResNet50 Raw",
+      "mean_acc_pct": 82.22,
+      "mean_f1_pct": 81.11
+    },
+    {
+      "group": "1. Ánh sáng & Tương phản",
+      "model": "Bậc 2 — ResNet50 Physics-DIP",
+      "mean_acc_pct": 82.5,
+      "mean_f1_pct": 81.59
+    },
+    {
+      "group": "1. Ánh sáng & Tương phản",
+      "model": "Bậc 3b — ResNet50+CBAM + 3×TTA",
+      "mean_acc_pct": 81.67,
+      "mean_f1_pct": 79.18
+    },
+    {
+      "group": "2. Nhiễu ảnh (Noise)",
+      "model": "Bậc 1a — ML Raw",
+      "mean_acc_pct": 28.75,
+      "mean_f1_pct": 21.54
+    },
+    {
+      "group": "2. Nhiễu ảnh (Noise)",
+      "model": "Bậc 1b — ResNet50 Raw",
+      "mean_acc_pct": 85.42,
+      "mean_f1_pct": 85.16
+    },
+    {
+      "group": "2. Nhiễu ảnh (Noise)",
+      "model": "Bậc 2 — ResNet50 Physics-DIP",
+      "mean_acc_pct": 77.5,
+      "mean_f1_pct": 75.69
+    },
+    {
+      "group": "2. Nhiễu ảnh (Noise)",
+      "model": "Bậc 3b — ResNet50+CBAM + 3×TTA",
+      "mean_acc_pct": 83.75,
+      "mean_f1_pct": 82.42
+    },
+    {
+      "group": "3. Độ mờ (Blur)",
+      "model": "Bậc 1a — ML Raw",
+      "mean_acc_pct": 27.5,
+      "mean_f1_pct": 23.54
+    },
+    {
+      "group": "3. Độ mờ (Blur)",
+      "model": "Bậc 1b — ResNet50 Raw",
+      "mean_acc_pct": 82.5,
+      "mean_f1_pct": 82.13
+    },
+    {
+      "group": "3. Độ mờ (Blur)",
+      "model": "Bậc 2 — ResNet50 Physics-DIP",
+      "mean_acc_pct": 85.0,
+      "mean_f1_pct": 85.14
+    },
+    {
+      "group": "3. Độ mờ (Blur)",
+      "model": "Bậc 3b — ResNet50+CBAM + 3×TTA",
+      "mean_acc_pct": 91.66,
+      "mean_f1_pct": 91.67
+    },
+    {
+      "group": "4. Hình học / Xoay góc",
+      "model": "Bậc 1a — ML Raw",
+      "mean_acc_pct": 29.58,
+      "mean_f1_pct": 25.04
+    },
+    {
+      "group": "4. Hình học / Xoay góc",
+      "model": "Bậc 1b — ResNet50 Raw",
+      "mean_acc_pct": 90.0,
+      "mean_f1_pct": 89.89
+    },
+    {
+      "group": "4. Hình học / Xoay góc",
+      "model": "Bậc 2 — ResNet50 Physics-DIP",
+      "mean_acc_pct": 90.42,
+      "mean_f1_pct": 90.46
+    },
+    {
+      "group": "4. Hình học / Xoay góc",
+      "model": "Bậc 3b — ResNet50+CBAM + 3×TTA",
+      "mean_acc_pct": 92.5,
+      "mean_f1_pct": 92.53
+    },
+    {
+      "group": "5. Giảm độ phân giải",
+      "model": "Bậc 1a — ML Raw",
+      "mean_acc_pct": 27.92,
+      "mean_f1_pct": 23.48
+    },
+    {
+      "group": "5. Giảm độ phân giải",
+      "model": "Bậc 1b — ResNet50 Raw",
+      "mean_acc_pct": 84.58,
+      "mean_f1_pct": 84.2
+    },
+    {
+      "group": "5. Giảm độ phân giải",
+      "model": "Bậc 2 — ResNet50 Physics-DIP",
+      "mean_acc_pct": 87.08,
+      "mean_f1_pct": 87.2
+    },
+    {
+      "group": "5. Giảm độ phân giải",
+      "model": "Bậc 3b — ResNet50+CBAM + 3×TTA",
+      "mean_acc_pct": 92.08,
+      "mean_f1_pct": 92.06
+    }
+  ],
+  "ablation_training_14743": [
+    {
+      "Config_Short": "Bậc 1a: ML Raw (346-feat)",
+      "Accuracy_%": 31.85,
+      "Macro_F1_%": 23.89,
+      "Macro_Recall_%": 28.43,
+      "EOS_F1_%": 1.66,
+      "MON_F1_%": 18.93
+    },
+    {
+      "Config_Short": "v1 Bậc 2: ResNet50 Basic DIP (CLAHE)",
+      "Accuracy_%": 87.7,
+      "Macro_F1_%": 84.16,
+      "Macro_Recall_%": 85.98,
+      "EOS_F1_%": 92.68,
+      "MON_F1_%": 62.48
+    },
+    {
+      "Config_Short": "v1 Bậc 3b: CBAM + Reinhard+CLAHE + TTA",
+      "Accuracy_%": 88.03,
+      "Macro_F1_%": 83.74,
+      "Macro_Recall_%": 85.84,
+      "EOS_F1_%": 91.77,
+      "MON_F1_%": 60.85
+    },
+    {
+      "Config_Short": "v2 Bậc 2: ResNet50 + Physics-DIP (không CBAM/TTA)",
+      "Accuracy_%": 90.86,
+      "Macro_F1_%": 86.34,
+      "Macro_Recall_%": 85.49,
+      "EOS_F1_%": 90.7,
+      "MON_F1_%": 69.46
+    },
+    {
+      "Config_Short": "v2 Bậc 1b: ResNet50 Raw (không DIP/CBAM)",
+      "Accuracy_%": 91.34,
+      "Macro_F1_%": 87.25,
+      "Macro_Recall_%": 86.33,
+      "EOS_F1_%": 89.85,
+      "MON_F1_%": 73.86
+    },
+    {
+      "Config_Short": "v2 Bậc 3b: Full (Physics-DIP + StainAug + CBAM + TTA)",
+      "Accuracy_%": 93.11,
+      "Macro_F1_%": 90.09,
+      "Macro_Recall_%": 89.89,
+      "EOS_F1_%": 96.64,
+      "MON_F1_%": 74.95
+    }
+  ],
+  "ablation_inference_400": [
+    {
+      "Variant_Short": "Full Bậc 3b (Physics-DIP + 3×TTA)",
+      "Clean_Acc_%": 90.5,
+      "Clean_MacroF1_%": 90.49,
+      "Dark_Acc_%": 91.0,
+      "Dark_MacroF1_%": 90.94
+    },
+    {
+      "Variant_Short": "Bỏ 3× TTA (chỉ 1× suy luận)",
+      "Clean_Acc_%": 90.5,
+      "Clean_MacroF1_%": 90.48,
+      "Dark_Acc_%": 89.5,
+      "Dark_MacroF1_%": 89.44
+    },
+    {
+      "Variant_Short": "Bỏ Gentle Unsharp Masking",
+      "Clean_Acc_%": 91.0,
+      "Clean_MacroF1_%": 90.98,
+      "Dark_Acc_%": 90.0,
+      "Dark_MacroF1_%": 89.95
+    },
+    {
+      "Variant_Short": "Bỏ Beer–Lambert Plasma WB",
+      "Clean_Acc_%": 90.5,
+      "Clean_MacroF1_%": 90.48,
+      "Dark_Acc_%": 90.0,
+      "Dark_MacroF1_%": 89.93
+    },
+    {
+      "Variant_Short": "Bỏ toàn bộ Physics-DIP (Raw)",
+      "Clean_Acc_%": 90.5,
+      "Clean_MacroF1_%": 90.48,
+      "Dark_Acc_%": 90.0,
+      "Dark_MacroF1_%": 89.93
+    },
+    {
+      "Variant_Short": "Thay bằng v1 Reinhard+CLAHE",
+      "Clean_Acc_%": 73.5,
+      "Clean_MacroF1_%": 71.34,
+      "Dark_Acc_%": 61.0,
+      "Dark_MacroF1_%": 58.0
+    }
+  ]
+}

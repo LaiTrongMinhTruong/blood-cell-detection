@@ -1,0 +1,25 @@
+﻿group,model,mean_acc_pct,mean_f1_pct
+0. Chuẩn (Clean),Bậc 1a — ML Raw,32.5,28.82
+0. Chuẩn (Clean),Bậc 1b — ResNet50 Raw,86.67,86.32
+0. Chuẩn (Clean),Bậc 2 — ResNet50 Physics-DIP,90.0,89.94
+0. Chuẩn (Clean),Bậc 3b — ResNet50+CBAM + 3×TTA,92.5,92.49
+1. Ánh sáng & Tương phản,Bậc 1a — ML Raw,38.61,28.94
+1. Ánh sáng & Tương phản,Bậc 1b — ResNet50 Raw,82.22,81.11
+1. Ánh sáng & Tương phản,Bậc 2 — ResNet50 Physics-DIP,82.5,81.59
+1. Ánh sáng & Tương phản,Bậc 3b — ResNet50+CBAM + 3×TTA,81.67,79.18
+2. Nhiễu ảnh (Noise),Bậc 1a — ML Raw,28.75,21.54
+2. Nhiễu ảnh (Noise),Bậc 1b — ResNet50 Raw,85.42,85.16
+2. Nhiễu ảnh (Noise),Bậc 2 — ResNet50 Physics-DIP,77.5,75.69
+2. Nhiễu ảnh (Noise),Bậc 3b — ResNet50+CBAM + 3×TTA,83.75,82.42
+3. Độ mờ (Blur),Bậc 1a — ML Raw,27.5,23.54
+3. Độ mờ (Blur),Bậc 1b — ResNet50 Raw,82.5,82.13
+3. Độ mờ (Blur),Bậc 2 — ResNet50 Physics-DIP,85.0,85.14
+3. Độ mờ (Blur),Bậc 3b — ResNet50+CBAM + 3×TTA,91.66,91.67
+4. Hình học / Xoay góc,Bậc 1a — ML Raw,29.58,25.04
+4. Hình học / Xoay góc,Bậc 1b — ResNet50 Raw,90.0,89.89
+4. Hình học / Xoay góc,Bậc 2 — ResNet50 Physics-DIP,90.42,90.46
+4. Hình học / Xoay góc,Bậc 3b — ResNet50+CBAM + 3×TTA,92.5,92.53
+5. Giảm độ phân giải,Bậc 1a — ML Raw,27.92,23.48
+5. Giảm độ phân giải,Bậc 1b — ResNet50 Raw,84.58,84.2
+5. Giảm độ phân giải,Bậc 2 — ResNet50 Physics-DIP,87.08,87.2
+5. Giảm độ phân giải,Bậc 3b — ResNet50+CBAM + 3×TTA,92.08,92.06

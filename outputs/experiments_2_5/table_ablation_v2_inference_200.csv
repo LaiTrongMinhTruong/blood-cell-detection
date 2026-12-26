@@ -1,0 +1,7 @@
+﻿Variant_Short,Clean_Acc_%,Clean_MacroF1_%,Dark_Acc_%,Dark_MacroF1_%
+Full Bậc 3b (Physics-DIP + 3×TTA),90.5,90.49,91.0,90.94
+Bỏ 3× TTA (chỉ 1× suy luận),90.5,90.48,89.5,89.44
+Bỏ Gentle Unsharp Masking,91.0,90.98,90.0,89.95
+Bỏ Beer–Lambert Plasma WB,90.5,90.48,90.0,89.93
+Bỏ toàn bộ Physics-DIP (Raw),90.5,90.48,90.0,89.93
+Thay bằng v1 Reinhard+CLAHE,73.5,71.34,61.0,58.0

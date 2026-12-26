@@ -1,0 +1,46 @@
+[
+  {
+    "class": "EOSINOPHIL",
+    "filename": "EOS_0068.jpg",
+    "path": "E:\\đồ án xlas\\blood-cell-detection\\data\\raw\\matek-munich-aml\\AML-Cytomorphology-JPG\\EOS\\EOS_0068.jpg",
+    "stage1b_pred": "LYMPHOCYTE",
+    "stage1b_conf_pred": 76.95,
+    "stage1b_prob_gt": 4.16,
+    "stage3b_pred": "EOSINOPHIL",
+    "stage3b_conf_pred": 95.32,
+    "stage3b_prob_gt": 95.32
+  },
+  {
+    "class": "LYMPHOCYTE",
+    "filename": "LYT_1929.jpg",
+    "path": "E:\\đồ án xlas\\blood-cell-detection\\data\\raw\\matek-munich-aml\\AML-Cytomorphology-JPG\\LYT\\LYT_1929.jpg",
+    "stage1b_pred": "LYMPHOCYTE",
+    "stage1b_conf_pred": 76.89,
+    "stage1b_prob_gt": 76.89,
+    "stage3b_pred": "LYMPHOCYTE",
+    "stage3b_conf_pred": 88.71,
+    "stage3b_prob_gt": 88.71
+  },
+  {
+    "class": "MONOCYTE",
+    "filename": "MON_0453.jpg",
+    "path": "E:\\đồ án xlas\\blood-cell-detection\\data\\raw\\matek-munich-aml\\AML-Cytomorphology-JPG\\MON\\MON_0453.jpg",
+    "stage1b_pred": "LYMPHOCYTE",
+    "stage1b_conf_pred": 91.12,
+    "stage1b_prob_gt": 6.2,
+    "stage3b_pred": "MONOCYTE",
+    "stage3b_conf_pred": 91.29,
+    "stage3b_prob_gt": 91.29
+  },
+  {
+    "class": "NEUTROPHIL",
+    "filename": "NGS_0461.jpg",
+    "path": "E:\\đồ án xlas\\blood-cell-detection\\data\\raw\\matek-munich-aml\\AML-Cytomorphology-JPG\\NGS\\NGS_0461.jpg",
+    "stage1b_pred": "NEUTROPHIL",
+    "stage1b_conf_pred": 60.96,
+    "stage1b_prob_gt": 60.96,
+    "stage3b_pred": "NEUTROPHIL",
+    "stage3b_conf_pred": 79.12,
+    "stage3b_prob_gt": 79.12
+  }
+]

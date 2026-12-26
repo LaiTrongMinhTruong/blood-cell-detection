@@ -50,5 +50,5 @@
 
 ## 🤝 PHẦN PHỐI HỢP CỦA ĐỨC (`1.4, 1.5, 2.5, 3.3, 3.5`) & LUÂN (`1.3, 2.3, 2.4, 3.2, 3.4`)
 
-- [ ] **Đức**: Cập nhật báo cáo phần `1.4` (cải tiến v1 → v2: Physics-DIP + CBAM + Stain-Aug + TTA), `1.5` (chụp ảnh màn hình & mô tả luồng Demo Streamlit v2), `2.5` (đánh giá độ bền vững / ablation trên bộ v2), `3.3` (rà soát đánh số/chú thích hình bảng toàn báo cáo), `3.5` (canh lề, định dạng chuẩn trường, đảm bảo ≥ 40 trang).
+- [x] **Đức**: Cập nhật báo cáo phần `1.4` (cải tiến v1 → v2: Physics-DIP + CBAM + Stain-Aug + TTA + so sánh Grad-CAM), `1.5` (kiểm thử, chụp 3 ảnh màn hình thực tế & mô tả luồng Demo Streamlit v2), `2.5` (đánh giá độ bền vững 12 điều kiện / 5 nhóm & Ablation Study 2 tầng trên bộ v2 Matek), `3.3` (rà soát đánh số/chú thích toàn báo cáo + bổ sung Danh mục Hình ảnh 21 hình & Danh mục Bảng 15 bảng), `3.5` (chuẩn hóa định dạng Times New Roman 13pt đen–trắng, lề A4, `tblHeader`/`cantSplit`) + kịch bản bảo vệ tại `docs/baocaochoDuc/`.
 - [ ] **Luân**: Cập nhật báo cáo phần `1.3` (kiến trúc chính ResNet50+CBAM, tham số huấn luyện, Grad-CAM), `2.3` (phân tích định lượng/định tính & Failure Analysis trên Matek 14,743 ảnh), `2.4` (so sánh Baseline 1a/1b & công trình tham chiếu), `3.2` (làm rõ mạch khảo sát – xây dựng – đánh giá giải pháp), `3.4` (rà soát trích dẫn & tài liệu tham khảo chuẩn IEEE).

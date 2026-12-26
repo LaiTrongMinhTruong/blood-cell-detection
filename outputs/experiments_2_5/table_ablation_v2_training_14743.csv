@@ -1,0 +1,7 @@
+﻿Config_Short,Accuracy_%,Macro_F1_%,Macro_Recall_%,EOS_F1_%,MON_F1_%
+Bậc 1a: ML Raw (346-feat),31.85,23.89,28.43,1.66,18.93
+v1 Bậc 2: ResNet50 Basic DIP (CLAHE),87.7,84.16,85.98,92.68,62.48
+v1 Bậc 3b: CBAM + Reinhard+CLAHE + TTA,88.03,83.74,85.84,91.77,60.85
+v2 Bậc 2: ResNet50 + Physics-DIP (không CBAM/TTA),90.86,86.34,85.49,90.7,69.46
+v2 Bậc 1b: ResNet50 Raw (không DIP/CBAM),91.34,87.25,86.33,89.85,73.86
+v2 Bậc 3b: Full (Physics-DIP + StainAug + CBAM + TTA),93.11,90.09,89.89,96.64,74.95
