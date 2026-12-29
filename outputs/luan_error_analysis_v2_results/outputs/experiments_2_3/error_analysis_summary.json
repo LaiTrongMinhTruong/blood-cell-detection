@@ -1,0 +1,133 @@
+{
+  "total_test_samples": 2487,
+  "baseline_total_errors": 754,
+  "improved_total_errors": 154,
+  "errors_reduced": 600,
+  "cm_baseline": [
+    [
+      406,
+      63,
+      52,
+      102
+    ],
+    [
+      38,
+      476,
+      3,
+      103
+    ],
+    [
+      114,
+      5,
+      346,
+      155
+    ],
+    [
+      94,
+      17,
+      8,
+      505
+    ]
+  ],
+  "cm_improved": [
+    [
+      537,
+      1,
+      0,
+      85
+    ],
+    [
+      3,
+      616,
+      0,
+      1
+    ],
+    [
+      1,
+      0,
+      588,
+      31
+    ],
+    [
+      32,
+      0,
+      0,
+      592
+    ]
+  ],
+  "mean_confidence_correct": 0.9785,
+  "mean_confidence_wrong": 0.8664,
+  "top_confused_pairs": [
+    {
+      "label": "EOSINOPHIL",
+      "pred_label": "NEUTROPHIL",
+      "Error_Count": 85,
+      "Mean_Confidence": 0.9099,
+      "Pct_of_Total_Errors": 55.19
+    },
+    {
+      "label": "NEUTROPHIL",
+      "pred_label": "EOSINOPHIL",
+      "Error_Count": 32,
+      "Mean_Confidence": 0.9104,
+      "Pct_of_Total_Errors": 20.78
+    },
+    {
+      "label": "MONOCYTE",
+      "pred_label": "NEUTROPHIL",
+      "Error_Count": 31,
+      "Mean_Confidence": 0.7618,
+      "Pct_of_Total_Errors": 20.13
+    },
+    {
+      "label": "LYMPHOCYTE",
+      "pred_label": "EOSINOPHIL",
+      "Error_Count": 3,
+      "Mean_Confidence": 0.6096,
+      "Pct_of_Total_Errors": 1.95
+    },
+    {
+      "label": "EOSINOPHIL",
+      "pred_label": "LYMPHOCYTE",
+      "Error_Count": 1,
+      "Mean_Confidence": 0.4877,
+      "Pct_of_Total_Errors": 0.65
+    },
+    {
+      "label": "MONOCYTE",
+      "pred_label": "EOSINOPHIL",
+      "Error_Count": 1,
+      "Mean_Confidence": 0.4891,
+      "Pct_of_Total_Errors": 0.65
+    },
+    {
+      "label": "LYMPHOCYTE",
+      "pred_label": "NEUTROPHIL",
+      "Error_Count": 1,
+      "Mean_Confidence": 0.5389,
+      "Pct_of_Total_Errors": 0.65
+    }
+  ],
+  "failure_root_causes": [
+    {
+      "Root_Cause": "Tế bào sát mép ảnh / Viền xoay lớn",
+      "Count": 121,
+      "Percentage": 78.57
+    },
+    {
+      "Root_Cause": "Biến thiên ánh sáng / Màu nhuộm bất thường",
+      "Count": 16,
+      "Percentage": 10.39
+    },
+    {
+      "Root_Cause": "Lỗi phân đoạn / Nhân nhuộm quá nhạt",
+      "Count": 13,
+      "Percentage": 8.44
+    },
+    {
+      "Root_Cause": "Chồng lấn hình thái học tự nhiên (Huyết học)",
+      "Count": 4,
+      "Percentage": 2.6
+    }
+  ]
+}

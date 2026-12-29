@@ -51,4 +51,4 @@
 ## 🤝 PHẦN PHỐI HỢP CỦA ĐỨC (`1.4, 1.5, 2.5, 3.3, 3.5`) & LUÂN (`1.3, 2.3, 2.4, 3.2, 3.4`)
 
 - [ ] **Đức**: Cập nhật báo cáo phần `1.4` (cải tiến v1 → v2: Physics-DIP + CBAM + Stain-Aug + TTA), `1.5` (chụp ảnh màn hình & mô tả luồng Demo Streamlit v2), `2.5` (đánh giá độ bền vững / ablation trên bộ v2), `3.3` (rà soát đánh số/chú thích hình bảng toàn báo cáo), `3.5` (canh lề, định dạng chuẩn trường, đảm bảo ≥ 40 trang).
-- [ ] **Luân**: Cập nhật báo cáo phần `1.3` (kiến trúc chính ResNet50+CBAM, tham số huấn luyện, Grad-CAM), `2.3` (phân tích định lượng/định tính & Failure Analysis trên Matek 14,743 ảnh), `2.4` (so sánh Baseline 1a/1b & công trình tham chiếu), `3.2` (làm rõ mạch khảo sát – xây dựng – đánh giá giải pháp), `3.4` (rà soát trích dẫn & tài liệu tham khảo chuẩn IEEE).
+- [x] **Luân**: Hoàn tất trọn bộ phần **`1.3, 2.3, 2.4, 3.2, 3.4` (110/330đ)**: thực nghiệm full **14,743** ảnh Unseen Matek + Grad-CAM v2, tài liệu kỹ thuật & kịch bản phản biện tại `docs/baocaochoLuan/`, và **đã ghép đầy đủ bảng biểu + 5 hình 300 DPI + IEEE `[15]–[19]` vào `docs/BaoCao_DoAn_XuLyAnhSo.docx`**.
